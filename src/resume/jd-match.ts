@@ -34,6 +34,10 @@ export interface JdMatch {
  * `emphasis(mentions)` — 1× for one mention, +0.5× per extra mention, capped at 3× so a
  * keyword-stuffed JD cannot let one skill drown out the rest.
  *
+ * Optional skills count half: one under a "Preferred Qualifications" / "Nice to Have" /
+ * "Bonus Points" heading, or in a sentence such as "Kafka is a plus" (`preferredSpans()`).
+ * Missing a nice-to-have then costs half of what missing a requirement does.
+ *
  * The résumé side is weighted too: a matched skill earns `skillStrength()` of its weight,
  * not all of it. Python used once in a side project is not the same as Java used across
  * five years of jobs, so a Python-heavy JD must not score 100% for a Java developer who
@@ -57,9 +61,13 @@ export function matchDescription(
     if (implied > (have.get(def.name) ?? 0)) have.set(def.name, implied);
   }
 
+  const optional = new Map(extractSkills(preferredText(description)).map((s) => [s.name, s.mentions]));
+  const weightOf = (s: ProfileSkill) =>
+    s.weight * emphasis(s.mentions) * priority(s.mentions, optional.get(s.name) ?? 0);
+
   const wanted = extractSkills(description)
     .filter((s) => !namesEmployer(s, employer) && !offRole(s.name, profile, have))
-    .sort((a, b) => b.weight * emphasis(b.mentions) - a.weight * emphasis(a.mentions));
+    .sort((a, b) => weightOf(b) - weightOf(a));
   if (wanted.length === 0) {
     return { percent: null, status: 'no-known-skills', matchedSkills: [], missingSkills: [] };
   }
@@ -68,7 +76,7 @@ export function matchDescription(
   const matchedSkills: string[] = [];
   const missingSkills: string[] = [];
   for (const skill of wanted) {
-    const weight = skill.weight * emphasis(skill.mentions);
+    const weight = weightOf(skill);
     total += weight;
     const strength = have.get(skill.name) ?? 0;
     if (strength > 0) {
@@ -79,6 +87,114 @@ export function matchDescription(
     }
   }
   return { percent: Math.round((matched / total) * 100), status: 'scored', matchedSkills, missingSkills };
+}
+
+// ---------------------------------------------------------------------------
+// required vs. preferred
+// ---------------------------------------------------------------------------
+
+const PREFERRED_WEIGHT = 0.5;
+
+/**
+ * Share of a skill's weight that counts, from how many of its JD mentions are optional:
+ * all of them → 0.5, none → 1, two of four → 0.75. A skill the JD requires in one place and
+ * repeats under "nice to have" is still mostly required.
+ */
+function priority(mentions: number, optionalMentions: number): number {
+  if (mentions <= 0) return 1;
+  const share = Math.min(optionalMentions, mentions) / mentions;
+  return 1 - (1 - PREFERRED_WEIGHT) * share;
+}
+
+/**
+ * Headings that open an optional section. Matched case-insensitively, then required to
+ * start with a capital: descriptions reach us flattened to one line, so capitalisation is
+ * what separates the heading "Preferred Qualifications" from the sentence "…meet the
+ * minimum and desired qualifications for this position".
+ */
+const PREFERRED_HEADING =
+  /\b(?:(?:preferred|desired|desirable)(?:\s*:|\s+(?:additional\s+|technical\s+|tech\s+)?(?:qualifications?|skills?|experience|requirements?|background|knowledge|competenc(?:y|ies)|attributes|criteria|stack)\b)|nice[- ]to[- ]haves?\b(?!\s*\))|good[- ]to[- ]haves?\b(?!\s*\))|bonus(?:\s+points\b(?!\s+(?:for|if|to|when)\b)|\s+(?:skills|qualifications|experience)\b|\s*:)|extra credit\b|pluses\b)/gi;
+
+/** Any heading that ends the section before it (same capital-first rule). */
+const SECTION_HEADING =
+  /\b(?:(?:required|minimum|basic|key|core|essential|mandatory|must[- ]have)\s+(?:qualifications?|skills?|requirements?|experience)|must[- ]haves?|requirements|responsibilities|qualifications|what (?:you|we)(?:['’]| )|who (?:you|we) |why |about |benefits|perks|compensation|salary|pay (?:range|transparency)|equal (?:opportunity|employment)|additional information|physical (?:requirements|demands)|work(?:ing)? (?:environment|conditions)|how to apply|location\s*:|we offer|our (?:benefits|commitment|values|culture))/gi;
+
+/** "Required and Preferred Skills" is one mixed list, not an optional section. */
+const MIXED_HEADING = /(?:required|minimum|basic|must[- ]have)\s*(?:and|&|\/|or)\s*$/i;
+
+/**
+ * Words that make one sentence optional: "Kafka is a plus", "MongoDB preferred",
+ * "Docker (nice to have)", "bonus points for Terraform". "Preferred location / method of
+ * contact" and a bare "bonus" (pay) are not about skills.
+ */
+const OPTIONAL_PHRASE =
+  /\ban? (?:big |huge |strong |definite |major |real |nice |significant )?(?:plus|bonus|advantage)\b|\bnice[- ]to[- ]haves?\b|\bgood[- ]to[- ]haves?\b|\bbonus points\b|\bpreferred\b(?!\s+(?:locations?|method|means|vendors?|name|pronouns?|language|contact|time|start|working|qualif|skill|experience|requirement))|\b(?:is|are) (?:also )?(?:desired|desirable)\b|\bbut not (?:required|necessary|mandatory)\b/gi;
+
+/** Where a sentence or bullet ends. A period counts only before a space ("Node.js" has none). */
+const BOUNDARY = /[.;!?•·\n](?=\s|$)|\s[-–—*]\s/g;
+const BACK_WINDOW = 160;
+const FORWARD_WINDOW = 120;
+/** How far back to reach when flattened bullets left no punctuation to stop at. */
+const UNBOUNDED_BACK = 60;
+
+const startsCapital = (s: string) => /^[A-Z]/.test(s);
+
+/**
+ * The `[start, end)` ranges of a job description that are optional: whole sections under a
+ * "Preferred Qualifications" / "Nice to Have" / "Bonus Points" heading (up to the next
+ * heading, or the end), plus single sentences marked optional elsewhere.
+ */
+export function preferredSpans(text: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+
+  const ends = [...text.matchAll(SECTION_HEADING)].filter((m) => startsCapital(m[0])).map((m) => m.index);
+  for (const m of text.matchAll(PREFERRED_HEADING)) {
+    if (!startsCapital(m[0]) || MIXED_HEADING.test(text.slice(Math.max(0, m.index - 30), m.index))) continue;
+    const from = m.index + m[0].length;
+    spans.push([m.index, ends.find((e) => e >= from) ?? text.length]);
+  }
+  const inSection = (i: number) => spans.some(([a, b]) => i >= a && i < b);
+
+  const sentences: Array<[number, number]> = [];
+  for (const m of text.matchAll(OPTIONAL_PHRASE)) {
+    if (inSection(m.index)) continue;
+    const at = m.index;
+    const after = at + m[0].length;
+
+    const windowStart = Math.max(0, at - BACK_WINDOW);
+    const before = text.slice(windowStart, at);
+    const lastStop = [...before.matchAll(BOUNDARY)].pop();
+    let start: number;
+    if (lastStop) start = windowStart + lastStop.index + lastStop[0].length;
+    else if (windowStart === 0) start = 0;
+    else {
+      const from = at - UNBOUNDED_BACK;
+      const space = text.indexOf(' ', from);
+      start = space >= 0 && space < at ? space : from;
+    }
+    // "NoSQL (MongoDB preferred)": only the parenthesis is optional. "Docker (nice to
+    // have)" has nothing else inside it, so the words before it are.
+    const clause = text.slice(start, at);
+    const open = clause.lastIndexOf('(');
+    if (open > clause.lastIndexOf(')') && /\w/.test(clause.slice(open + 1))) start += open;
+
+    const nextStop = text.slice(after, after + FORWARD_WINDOW).search(BOUNDARY);
+    sentences.push([start, nextStop >= 0 ? after + nextStop : after]);
+  }
+
+  // Merge overlaps: "preferred but not required" holds two phrases that mark one sentence.
+  const merged: Array<[number, number]> = [];
+  for (const span of [...spans, ...sentences].sort((a, b) => a[0] - b[0])) {
+    const last = merged[merged.length - 1];
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+    else merged.push([span[0], span[1]]);
+  }
+  return merged;
+}
+
+/** The optional parts of a description, kept apart so no skill term spans two of them. */
+function preferredText(description: string): string {
+  return preferredSpans(description).map(([start, end]) => description.slice(start, end)).join('\n');
 }
 
 /**

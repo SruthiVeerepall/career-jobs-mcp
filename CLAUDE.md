@@ -93,7 +93,15 @@ Decisions not to re-litigate:
   generic-swe, backend, frontend`, band Entry→Senior, "Senior Java Full Stack Developer" = 17).
 
 **JD match** (`src/resume/jd-match.ts`): `% = Σ(weight × résumé strength) of JD skills the résumé
-has ÷ weight of all JD skills`; weight = tier × emphasis (1×, +0.5× per extra mention, max 3×).
+has ÷ weight of all JD skills`; weight = tier × emphasis (1×, +0.5× per extra mention, max 3×) × priority.
+**Priority** (`preferredSpans()`): a skill's optional mentions count half (all optional 0.5, two
+of four 0.75). Optional = under a "Preferred Qualifications" / "Desired Skills" / "Nice to Have"
+/ "Bonus Points" heading up to the next heading (`SECTION_HEADING`), or in one sentence saying
+"is a plus", "preferred", "(nice to have)", "bonus points for". Descriptions are stored
+flattened to one line, so a heading is told from prose by its **capital first letter**
+("minimum and desired qualifications for this position" is prose); "Required and Preferred
+Skills" is a mixed list, not optional. 1,476 of 2,164 cached JDs have an optional part
+(median 9% of the text).
 Not counted: a skill that is the employer's own name (Snowflake's JDs name Snowflake), and a
 skill whose families are all non-engineering when the résumé neither has it nor claims one of
 them (`offRole()`: "user stories", "Salesforce" in a developer's JD; counting them moved a Java

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildProfile } from '../dist/resume/build-profile.js';
-import { byJdMatch, matchDescription, skillStrength } from '../dist/resume/jd-match.js';
+import { byJdMatch, matchDescription, preferredSpans, skillStrength } from '../dist/resume/jd-match.js';
 
 const profile = buildProfile(`Jane Doe
 SKILLS
@@ -131,6 +131,65 @@ test('a Python-heavy JD is not a 100% match for a Java developer with one Python
   );
   assert.ok(javaJd.percent >= 90, `expected >= 90, got ${javaJd.percent}`);
   assert.ok(javaJd.percent > pythonJd.percent + 25);
+});
+
+test('a skill under a preferred heading counts half', () => {
+  // Java and Python are both core skills; the resume has Java only.
+  assert.equal(matchDescription('Requirements: Java. Python.', profile).percent, 50);
+  // 10 / (10 + 5)
+  assert.equal(matchDescription('Requirements: Java. Preferred Qualifications: Python.', profile).percent, 67);
+  // 5 / (5 + 10): a preferred skill the resume has earns half as well.
+  assert.equal(matchDescription('Requirements: Python. Nice to Have: Java.', profile).percent, 33);
+});
+
+test('a preferred section ends at the next heading', () => {
+  const text = 'Preferred Qualifications: Python. Requirements: Java. Terraform.';
+  const spans = preferredSpans(text);
+  assert.deepEqual(spans.map(([a, b]) => text.slice(a, b)), ['Preferred Qualifications: Python. ']);
+  // Terraform (tool tier, missing) is required again: 10 / (10 + 5 + its full weight).
+  const required = matchDescription('Requirements: Java. Terraform.', profile).percent;
+  const withPreferredFirst = matchDescription(text, profile).percent;
+  assert.ok(withPreferredFirst < required);
+  assert.ok(withPreferredFirst > matchDescription('Requirements: Python. Java. Terraform.', profile).percent);
+});
+
+test('real preferred headings, on descriptions flattened to one line', () => {
+  for (const heading of [
+    'Preferred Qualifications', 'Preferred Skills:', 'Preferred Experience', 'Desired Qualifications:',
+    'Desired:', 'Preferred Requirements', 'Nice to Have', 'Nice To Have:', 'Bonus Points',
+    'Preferred Additional Skills:', 'PREFERRED QUALIFICATIONS', 'What Would Be Nice To Have:',
+    'Preferred Knowledge And Experience', 'Preferred Background', 'Preferred Tech Stack Experience:',
+  ]) {
+    const text = `Build Java services with the team ${heading} Experience with Python What We Offer Great pay`;
+    const optional = preferredSpans(text).map(([a, b]) => text.slice(a, b)).join('|');
+    assert.ok(optional.includes('Python'), `${heading}: Python should be optional`);
+    assert.ok(!optional.includes('Java') && !optional.includes('Great pay'), `${heading}: got "${optional}"`);
+  }
+});
+
+test('prose and mixed headings do not open a preferred section', () => {
+  for (const text of [
+    'Tell us how you meet the minimum and desired qualifications for this position. Java. Python.',
+    'Required and Preferred Skills: Java. Python.',
+    'Share your preferred location and preferred method of contact. Java. Python.',
+    'Eligible for an annual bonus. Java. Python.',
+  ]) {
+    assert.equal(matchDescription(text, profile).percent, 50, text);
+  }
+});
+
+test('one sentence can be optional on its own', () => {
+  const optional = (text) => preferredSpans(text).map(([a, b]) => text.slice(a, b).trim());
+  assert.deepEqual(optional('Strong Java. PostgreSQL or MySQL experience is a plus. Kafka daily.'), ['PostgreSQL or MySQL experience is a plus']);
+  assert.deepEqual(optional('Databases: SQL (Postgres/MySQL) + NoSQL (MongoDB preferred). Java.'), ['(MongoDB preferred)']);
+  assert.deepEqual(optional('Java. Tools: Git, Docker (good to have). Kafka.'), ['Tools: Git, Docker (good to have)']);
+  assert.deepEqual(optional('Java. Bonus points for Terraform experience. Kafka.'), ['Bonus points for Terraform experience']);
+  assert.deepEqual(optional('Java. ServiceNow experience is preferred but not required. Kafka.'), ['ServiceNow experience is preferred but not required']);
+});
+
+test('a skill both required and preferred is weighted by the share that is optional', () => {
+  // Python: 2 mentions (emphasis 1.5), one optional → 10 × 1.5 × 0.75 = 11.25; Java 10.
+  assert.equal(matchDescription('Requirements: Java. Python. Nice to Have: Python.', profile).percent, 47);
 });
 
 test('skill strength scale', () => {

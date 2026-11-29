@@ -1,63 +1,73 @@
 # Career Jobs MCP
 
-Job search that goes **straight to company career sites** (1,000+ companies on Greenhouse, Lever,
-Ashby, Workday, SmartRecruiters and more), plus job boards such as LinkedIn and BuiltIn. It
-matches every job to **your résumé**, exports the results to Excel and a web page, and can
-**auto-fill Greenhouse, Ashby, Lever, Workable, Workday and Eightfold applications** for you.
+Finds jobs on **company career sites** (1,300+ companies) and job boards, matches them to
+**your résumé**, puts them in an Excel sheet and a web page, and **fills job applications** for
+you. It never presses Submit.
 
-It runs as an [MCP](https://modelcontextprotocol.io/) server inside Claude, or as plain
-command-line scripts.
+Use it from Claude (as an [MCP](https://modelcontextprotocol.io/) server) or from the command line.
 
-```
-You ──► Claude or a script ──► Career Jobs MCP ──► company career sites + job boards
-                                               ──► filter, match to résumé, rank
-                                               ──► table · Excel sheet · Job Quest Board
-```
+## Contents
 
-## Features
-
-| | |
-|---|---|
-| **Résumé matching** | Reads your résumé (.pdf, .docx, .txt, .md, .html) and works out your skills, years, role types and seniority. Any kind of résumé works: a developer gets engineering jobs, while a data analyst, product manager, designer, project manager, recruiter or accountant gets jobs in their own role, picked from the titles they have held. Every job gets a **JD Match %**: how much of what the job description asks for your résumé covers, with full credit for skills used in your jobs and half credit for skills only listed or used in a side project. Skills the job lists as preferred, nice to have or a plus count half as much as its requirements. |
-| **Strict filters** | Posted in the last 3 days by default, US only, junior to Senior (a "Manager" that names the role, as in Product Manager, is not counted as seniority), and no security clearance or citizenship requirement (checked in the job description). |
-| **Company sites first** | Jobs from employers' own sites are listed before job-board copies. |
-| **Excel + web page** | Applied? checkboxes, a running total, a daily goal and streak on the Job Quest Board. |
-| **Auto apply** | Fills Greenhouse, Ashby, Lever, Workable, Workday and Eightfold forms in Chrome from your résumé and your saved answers, including board jobs (LinkedIn, BuiltIn…) found on the employer's own job site (no board sign-in). **It never submits**: you review and press Submit. |
-| **One-command refresh** | `refresh-job-quest.mjs` or the sheet's ↻ links update the sheet, the page and the board together. |
+1. [What it does](#what-it-does)
+2. [Install](#install)
+3. [Daily use](#daily-use)
+4. [Search](#search)
+5. [Excel sheet and Job Quest Board](#excel-sheet-and-job-quest-board)
+6. [Auto apply](#auto-apply)
+7. [Use with Claude](#use-with-claude)
+8. [Reference](#reference): configuration, company list, project structure, development
+9. [Limitations](#limitations)
 
 ---
 
+## What it does
+
+- **Searches employers directly.** Greenhouse, Lever, Ashby, Workday, SmartRecruiters and other
+  career sites, plus LinkedIn, BuiltIn and other boards. Company-site jobs are listed first.
+- **Reads your résumé** (.pdf, .docx, .txt, .md, .html) for skills, years, role type and
+  seniority. Any role works: a developer gets engineering jobs, a data analyst gets analyst jobs.
+- **Filters strictly.** Last 3 days, US only, junior to Senior, no security clearance or
+  citizenship requirement (checked in the job description).
+- **Scores each job with a JD Match %.** See [How JD Match works](#how-jd-match-works).
+- **Exports** to an Excel sheet and the Job Quest Board, with Applied? ticks, a daily goal and a
+  streak.
+- **Auto-fills applications** on Greenhouse, Ashby, Lever, Workable, Workday and Eightfold.
+
 ## Install
 
-Requires **Node.js 18+**. The `jobquest://` links are Windows only; everything else works on any OS.
+Requires **Node.js 18+**. The clickable `jobquest://` links are Windows only; everything else
+works on any OS.
 
 ```bash
 git clone <repo-url> career-jobs-mcp
 cd career-jobs-mcp
-npm install      # also downloads the Chrome used by browser scrapers and auto apply
+npm install      # also downloads the Chrome used for browser sites and auto apply
 npm run build
 ```
 
-## Quick start
+## Daily use
 
 ```bash
-# 1. Check what is read from your résumé
+# Once: check what is read from your résumé
 node find-jobs-for-resume.mjs --resume "<path to résumé>" --profile-only
 
-# 2. Search (last 3 days)
-node find-jobs-for-resume.mjs --resume "<path to résumé>"
-
-# 3. Daily: Excel sheet + Job Quest page in one run
-node export-jobs-xlsx.mjs --resume "<path to résumé>" --today --out jobs.xlsx --page job-quest.html --no-publish
-
-# 4. Auto apply setup (once)
+# Once: set up auto apply
 node auto-apply.mjs --setup                              # LinkedIn, work authorization, sponsorship, pronouns, EEO
-node install-auto-apply.mjs --resume "<path to résumé>"  # Windows: makes the Auto apply / refresh links clickable
+node install-auto-apply.mjs --resume "<path to résumé>"  # Windows: makes the ⚡ and ↻ links clickable
+
+# Every day: sheet + page in one run
+node export-jobs-xlsx.mjs --resume "<path to résumé>" --today --out jobs.xlsx --page job-quest.html
+
+# Any time: rerun for a different window
+node refresh-job-quest.mjs --days 7
 ```
+
+Then open the sheet or the board, click **⚡ Auto apply** on a job, review the filled form and
+press Submit yourself.
 
 ---
 
-## Search from a résumé
+## Search
 
 ```bash
 node find-jobs-for-resume.mjs --resume <path>                 # last 3 days
@@ -76,24 +86,34 @@ node find-jobs-for-resume.mjs --resume <path> --json > jobs.json
 | `--profile-only` | Show the parsed profile and stop |
 | `--json` | JSON instead of a table |
 
-Role types come from the **job titles you've held**, not from tools you list, so listing Docker
-doesn't get you DevOps jobs. If the years or role types look wrong, fix them with `--years` /
-`--country`.
+Role types come from the **job titles you've held**, not the tools you list, so listing Docker
+doesn't get you DevOps jobs. A "Manager" that names the role (Product Manager) is not counted
+as seniority.
 
 Without a résumé, `node find-java-24h.mjs` (`--today` / `--week`) searches with the default
 Java / Full Stack profile described in `CLAUDE.md`.
 
+### How JD Match works
+
+**JD Match % = how much of what the job description asks for your résumé covers.**
+
+- A skill used in your work history earns full credit; a skill only listed, or used in a side
+  project, earns half.
+- A skill the job repeats counts more; one under "preferred", "nice to have" or "a plus" counts
+  half.
+- Each skill is weighted for the kind of job: Terraform and Kubernetes weigh most in a DevOps
+  job, SQL and Tableau in a data analyst job, Selenium in a QA job.
+- A specific skill covers the general one: AWS counts as cloud, Jenkins as CI/CD.
+- A job with no readable description shows N/A, never 0.
+
+Real job descriptions list more skills than one person has, so about 60% and up is a good fit.
+
 ## Excel sheet and Job Quest Board
 
 ```bash
-# Sheet only (default job-results.xlsx)
-node export-jobs-xlsx.mjs --resume <path>
-
-# Sheet + page, published to your board
-node export-jobs-xlsx.mjs --resume <path> --today --out jobs.xlsx --page job-quest.html
-
-# Page only, to open in a browser
-node export-jobs-xlsx.mjs --resume <path> --html --out job-quest.html
+node export-jobs-xlsx.mjs --resume <path>                                               # sheet only (job-results.xlsx)
+node export-jobs-xlsx.mjs --resume <path> --today --out jobs.xlsx --page job-quest.html # sheet + page, published
+node export-jobs-xlsx.mjs --resume <path> --html --out job-quest.html                   # page only
 ```
 
 | Flag | Effect |
@@ -108,125 +128,118 @@ node export-jobs-xlsx.mjs --resume <path> --html --out job-quest.html
 | `--local-page <path>` | Also write a standalone copy of the page to open from disk |
 | `--html` / `--artifact` | Write only the page (standalone / publish-ready) |
 
-**The sheet** has an **Applied?** checkbox per job (Excel 365; other apps show TRUE/FALSE), a
-total under the last row, **Apply** and **⚡ Auto apply** links, and a row of **↻ Today /
-3 days / Week / Month** refresh links.
+- **The sheet** has an **Applied?** checkbox per job (Excel 365; other apps show TRUE/FALSE), a
+  running total, **Apply** and **⚡ Auto apply** links, and **↻ Today / 3 days / Week / Month**
+  refresh links.
+- **The Job Quest Board** shows the same jobs with a daily goal, a streak, top picks by JD match
+  and Applied ticks. On claude.ai your ticks are saved to your account; opened from disk, they
+  are saved in that browser.
+- **Publishing** to claude.ai is done by a short unattended Claude Code session
+  (`publish-job-page.mjs`), so it needs a recent Claude Code (the VS Code extension's bundled
+  copy works). A failed publish never stops the export; retry with
+  `node publish-job-page.mjs <page.html>`. New users: publish your page once from Claude Code to
+  get your own board link, then set `JOB_QUEST_URL` to it (or keep using `--no-publish`).
 
-**The Job Quest Board** shows the same jobs with a daily goal, a streak, top picks by JD match and
-Applied ticks. On claude.ai your ticks are saved to your account; opened from disk, they're saved
-in that browser.
-
-**Publishing** to claude.ai is done by a short unattended Claude Code session
-(`publish-job-page.mjs`), because only Claude can publish an artifact. It needs a recent Claude
-Code (the VS Code extension's bundled copy works). A failed publish never stops the export; retry
-with `node publish-job-page.mjs <page.html>`. New users: publish your page once from Claude Code
-to get your own board link, then set `JOB_QUEST_URL` to it (or keep using `--no-publish`).
-
-## Refresh
+### Refresh
 
 A `--resume … --page …` run remembers where it wrote (in the git-ignored
-`job-quest-outputs.json`). After that, choosing a window reruns the same export and
-**updates the sheet, the page files and the board**:
+`job-quest-outputs.json`). After that, choosing a window reruns the same export and updates the
+sheet, the page files and the board together.
 
 | Where | How |
 |---|---|
 | Excel ↻ links | A `jobquest://refresh` link opens a console window that shows progress |
 | Terminal | `node refresh-job-quest.mjs --days 7` (`1`, `3`, `7`, `30`; `--detach`, `--status`) |
 
-Your Applied? ticks in the sheet are kept. If the sheet is open in Excel, it's saved, closed and
-reopened for you. Asking for another window during a refresh queues it.
+Your Applied? ticks are kept. If the sheet is open in Excel, it's saved, closed and reopened for
+you. Asking for another window during a refresh queues it.
 
-## Auto apply (Greenhouse, Ashby, Lever, Workable, Workday and Eightfold)
+---
 
-Fills a Greenhouse, Ashby, Lever, Workable, Workday or Eightfold application in a visible Chrome window: name, email, phone, location, every
-job you've held, education, LinkedIn, your résumé file, and the common questions you answered
-once. **It never presses Submit.** (Workable forms have no work-history or education fields to fill;
-its optional "+ Add" Education / Experience sections are left alone.)
+## Auto apply
 
-**Workday works step by step.** Each company has its own Workday account, so the application
-opens on Workday's *Create Account / Sign In* page and waits while you sign in or create the
-account (auto apply never types your password). From then on, each step (My Information, My
-Experience, Application Questions, Voluntary Disclosures, Self Identify) is filled as it opens.
-Check it and press **Save and Continue** yourself. On the Review step, Submit is yours to press.
-Chrome keeps the sign-in, so the next job at the same company usually skips straight to step 1.
-Every job and every school on your résumé gets an entry: title, company, location, start and
-end dates, "I currently work here", and the role description (the bullets under that job on
-your résumé); school, degree, field of study and years. If Workday already made some (it
-parsed your résumé, or kept your last application), those are completed instead of
-duplicated, and only their empty fields are filled. Each filled step's layout is saved to
-`data/workday-debug/` on your PC (no typed values), with `<step>.report.json` listing what was
-filled, what wasn't and the options Workday offered, so a field a company lays out differently
-can be fixed. The folder is git-ignored and never leaves your PC.
+Fills an application in a visible Chrome window from your résumé and your saved answers: name,
+email, phone, location, work history, education, LinkedIn, your résumé file and the common
+questions. **It never presses Submit and never types a password.**
 
 ```bash
 node auto-apply.mjs --setup                          # answer the common questions once
 node auto-apply.mjs --set sponsorship=no             # or change one answer
 node install-auto-apply.mjs --resume <path>          # Windows: enable the clickable links
-node auto-apply.mjs --resume <path> <job url>       # fill one form from the terminal
+node auto-apply.mjs --resume <path> <job url>        # fill one form from the terminal
 node auto-apply.mjs --resume <path> --show-data      # see what would be filled
 ```
 
 | Flag | Effect |
 |---|---|
 | `--resume <path>` | Résumé to read and attach |
-| `<url>` | A job board page (LinkedIn, BuiltIn…, see below), or a Greenhouse job link (`job-boards.greenhouse.io/<board>/jobs/<id>`), an Ashby one (`jobs.ashbyhq.com/<company>/<job id>`), a Lever one (`jobs.lever.co/<company>/<job id>`) or a Workable one (`jobs.workable.com/view/<id>` from the Workable job board, or `apply.workable.com/<company>/j/<code>` from a company's careers page), or a Workday one (`<company>.wd<N>.myworkdayjobs.com/…/job/…/<title>_<req id>`), or an Eightfold one (`<company>.eightfold.ai/careers/job/<id>`, `explore.jobs.netflix.net`, `careers.qualcomm.com`, `apply.careers.microsoft.com`) |
+| `<job url>` | A supported job link (table below) or a job-board page |
 | `--show-data` | Print the parsed contact, jobs and education, then stop |
 | `--setup` / `--set key=value` | Save your one-time answers |
 | `--link <jobquest://…>` | What a link click runs |
 
-**Eightfold** (Lockheed Martin, Netflix, Microsoft, Qualcomm): the job's application form
-(`<site>/careers/apply?pid=<id>`) is filled in one go: résumé, name, email, phone (+1 code),
-country, state, city, LinkedIn, and authorization, sponsorship, veteran, disability, gender and
-race from your saved answers. Sexual orientation, transgender experience, clearance questions,
-"How did you hear", signatures and consent boxes are left for you. Lockheed Martin and Netflix
-need no account. Microsoft and Qualcomm ask you to sign in on their careers site first: the
-window waits, and the form fills itself once it opens. Auto apply never types a password.
-
-**Greenhouse jobs on a company's own careers site** (`stripe.com/jobs/…?gh_jid=…`, Toast, Block,
-Carvana, JFrog…) get ⚡ too: the export turns them into the company's Greenhouse job, whose form
-is filled as above.
-
 `install-auto-apply.mjs` also takes `--status` and `--uninstall`. Re-run it if you move the
 folder or reinstall Node.
 
-### Jobs from job boards (LinkedIn, BuiltIn, SimplyHired…)
+### Supported sites
 
-LinkedIn, BuiltIn, Jobicy and Himalayas show the employer's application link only to signed-in
-members, so auto apply **never opens the board and never needs you to sign in to one**. Instead,
-when the sheet and page are built, each board job is looked up on the **employer's own job
-site** by company, title and location:
+| Site | Job link looks like | Notes |
+|---|---|---|
+| Greenhouse | `job-boards.greenhouse.io/<board>/jobs/<id>` | Also jobs shown on a company's own site (`stripe.com/jobs/…?gh_jid=…`, Toast, Block…) |
+| Ashby | `jobs.ashbyhq.com/<company>/<job id>` | |
+| Lever | `jobs.lever.co/<company>/<job id>` | |
+| Workable | `jobs.workable.com/view/<id>` or `apply.workable.com/<company>/j/<code>` | The optional "+ Add" Education / Experience sections are left alone |
+| Workday | `<company>.wd<N>.myworkdayjobs.com/…/job/…/<title>_<req id>` | You sign in; filled step by step (below) |
+| Eightfold | `<company>.eightfold.ai/careers/job/<id>`, `explore.jobs.netflix.net`, `careers.qualcomm.com`, `apply.careers.microsoft.com` | Microsoft and Qualcomm ask you to sign in first (below) |
+
+**Workday.** Each company has its own Workday account, so the application opens on *Create
+Account / Sign In* and waits while you sign in. Then each step (My Information, My Experience,
+Application Questions, Voluntary Disclosures, Self Identify) is filled as it opens; you press
+**Save and Continue**, and Submit on the Review step.
+
+- Every job and school on your résumé gets an entry. Entries Workday already made (from parsing
+  your résumé or your last application) are completed, not duplicated.
+- Chrome keeps the sign-in, so the next job at the same company usually skips to step 1.
+- Each step's layout and a fill report are saved to the git-ignored `data/workday-debug/` (no
+  typed values), so a field a company lays out differently can be fixed.
+
+**Eightfold** (Lockheed Martin, Netflix, Microsoft, Qualcomm). The whole form is filled in one
+go. Lockheed Martin and Netflix need no account. Microsoft and Qualcomm ask you to sign in on
+their careers site: the window waits, and the form fills itself once it opens.
+
+### Jobs from job boards
+
+Auto apply **never opens a board and never needs you to sign in to one**. When the sheet and
+page are built, each board job (LinkedIn, BuiltIn, SimplyHired…) is looked up on the
+**employer's own job site** by company, title and location:
 
 - a company in the registry: its Greenhouse, Lever, Ashby or Workday board;
-- any other company: its Greenhouse, Lever or Ashby board found under the company's name. A
-  guessed board can belong to a different company with the same name, so the city (or state)
-  must agree too.
+- any other company: a Greenhouse, Lever or Ashby board under the company's name, accepted only
+  when the city or state agrees too.
 
-A match gets ⚡ Auto apply, which opens that employer form and fills it as above. A job with no
-match shows only **Apply ↗** (apply on the board yourself). That is mostly LinkedIn Easy Apply,
-staffing agencies, and large employers whose job site isn't in the registry. Matches are kept
-14 days in `data/cache.db`. In a check of 60 recent board jobs, 13 matched (all Workday,
-Greenhouse, Lever or Ashby postings with the same title), in about 11 seconds.
+A match gets ⚡ Auto apply. A job with no match shows only **Apply ↗** (mostly LinkedIn Easy
+Apply, staffing agencies, and employers not in the registry). In a check of 60 recent board
+jobs, 13 matched. Remotive and We Work Remotely link to employers without an account, so their
+jobs are also followed through the board's Apply button.
 
-Remotive and We Work Remotely link to employers without an account, so their jobs are also
-followed through the board's Apply button. `<url>` may be a board job page
-(`www.linkedin.com/jobs/view/<id>`…): it is looked up the same way.
+### What gets filled
 
-- **Where it works:** the ⚡ link in Excel, the Auto apply button on a local page or the board in a
-  browser, and the board in the Claude desktop app (asks before opening Chrome).
-- **What it fills from setup:** LinkedIn, work authorization, sponsorship (no / now / future),
-  pronouns, and the voluntary EEO questions (gender, Hispanic/Latino, race, veteran, disability,
-  LGBTQ+), each of which can be "decline". Answers are matched by meaning across different
-  wordings; if no option clearly fits, the field is left for you.
-- **What it leaves for you:** job-specific questions, consent boxes (including SMS opt-ins),
-  start dates, citizenship, relocation, office attendance, and a current role's end date. The console lists them under "still needs you".
+- **From setup:** LinkedIn, work authorization, sponsorship, pronouns and the voluntary EEO
+  questions (each can be "decline"). Answers are matched by meaning; if no option clearly fits,
+  the field is left for you.
+- **Left for you:** job-specific questions, consent boxes, start dates, citizenship, relocation,
+  office attendance, clearance questions, signatures and a current role's end date. The console
+  lists them under "still needs you".
 - **Other repeated questions** ("How did you hear about us?"): add them to `answers` in
-  `apply-profile.json`. See `apply-profile.example.json`.
-- **Privacy:** your answers stay on your PC in `apply-profile.json` (git-ignored). A link carries
-  only the job URL, never a file path.
+  `apply-profile.json` (see `apply-profile.example.json`).
+- **Where it works:** the ⚡ link in Excel, the button on the local page or the board in a
+  browser, and the board in the Claude desktop app (which asks before opening Chrome).
+- **Privacy:** your answers stay on your PC in the git-ignored `apply-profile.json`. A link
+  carries only the job URL, never a file path.
 
 ---
 
-## Use with Claude (MCP)
+## Use with Claude
 
 **Claude Code:**
 
@@ -251,8 +264,6 @@ from `C:\Windows\System32`:
 Then ask, for example: *"Here's my résumé, find jobs from the last 3 days"*, or *"Find Software
 Engineer roles at Stripe and Netflix"*.
 
-### Tools
-
 | Tool | What it does |
 |---|---|
 | `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `format`) |
@@ -267,18 +278,9 @@ Engineer roles at Stripe and Netflix"*.
 
 ---
 
-## Maintaining the company list
+## Reference
 
-```bash
-node probe-registry.mjs --dry-run      # health-check every company (no changes)
-node probe-registry.mjs                # same, and remove companies that are definitely gone
-```
-
-To add companies, put `Company Name|https://careers-url` lines in a file and run
-`discover-companies.mjs`, `discover-companies-browser.mjs`, `validate-discovered.mjs` (check the
-sample jobs really belong to that company) and `merge-registry.mjs` on it, in that order.
-
-## Configuration
+### Configuration
 
 Optional `.env` (copy `.env.example`):
 
@@ -292,7 +294,22 @@ Optional `.env` (copy `.env.example`):
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `JOB_QUEST_URL` | — | Your Job Quest Board link for publishing |
 
-## Project structure
+### Maintaining the company list
+
+```bash
+node probe-registry.mjs --dry-run      # health-check every company (no changes)
+node probe-registry.mjs                # same, and remove companies that are definitely gone
+```
+
+To add companies, put `Company Name|https://careers-url` lines in a file and run these on it, in
+order:
+
+1. `discover-companies.mjs`
+2. `discover-companies-browser.mjs`
+3. `validate-discovered.mjs` (check the sample jobs really belong to that company)
+4. `merge-registry.mjs`
+
+### Project structure
 
 ```
 src/
@@ -312,7 +329,7 @@ probe-registry.mjs, discover-*.mjs, validate-discovered.mjs, merge-registry.mjs,
 test/                     node --test suites (npm test)
 ```
 
-## Development
+### Development
 
 ```bash
 npm run build   # compile to dist/ (the scripts run dist/)
@@ -320,13 +337,20 @@ npm test        # build + run tests
 npm run dev     # recompile on save
 ```
 
+---
+
 ## Limitations
 
-- A 24-hour window is mostly job-board results, because companies publish in batches. Use 3 days or a week for more company jobs.
+- A 24-hour window is mostly job-board results, because companies publish in batches. Use 3 days
+  or a week for more company jobs.
 - Jobs with no posting date are left out on purpose.
-- Auto apply supports Greenhouse, Ashby, Lever, Workable, Workday and Eightfold. Eightfold at Microsoft and Qualcomm asks you to sign in on the company's site first. On Workday you sign in to each company's account yourself and press Save and Continue on each step. SmartRecruiters blocks automated browsers with a bot check, so it isn't supported.
-- Board jobs get Auto apply only when the same job is found on the employer's own Greenhouse, Lever, Ashby or Workday board (about 1 in 5 in a check). Boards are never signed in to, and Easy Apply is never automated.
-- Browser-based sites (Apple, Amazon, Tesla) are slower and break more often than API-based ones.
+- JD Match does not compare the years of experience a job asks for with yours.
+- Auto apply covers Greenhouse, Ashby, Lever, Workable, Workday and Eightfold only.
+  SmartRecruiters blocks automated browsers with a bot check, so it isn't supported.
+- Board jobs get Auto apply only when the same job is found on the employer's own board (about
+  1 in 5 in a check). Easy Apply is never automated.
+- Browser-based sites (Apple, Amazon, Tesla, Delta) are slower and break more often than
+  API-based ones.
 - Indeed, ZipRecruiter and Glassdoor block automated access and aren't included.
 - Be respectful: keep the rate limit on.
 

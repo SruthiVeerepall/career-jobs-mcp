@@ -210,8 +210,11 @@ export function extractSkills(text: string): ProfileSkill[] {
   for (const skill of SKILLS) {
     let mentions = 0;
     for (const term of skillTerms(skill)) {
-      const strict = skill.strictCase && term === skill.name;
-      const global = new RegExp(skillPattern(term, strict).source, strict ? 'g' : 'gi');
+      const canonical = term === skill.name;
+      const strict = skill.strictCase && canonical;
+      const global = canonical && skill.pattern
+        ? new RegExp(skill.pattern.source, `${skill.pattern.flags.replace('g', '')}g`)
+        : new RegExp(skillPattern(term, strict).source, strict ? 'g' : 'gi');
       mentions += (text.match(global) ?? []).length;
     }
     if (mentions > 0) {

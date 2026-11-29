@@ -5,6 +5,9 @@
  * résumé matching the original default profile reproduces the previously hard-coded scoring exactly.
  * Nothing here is candidate-specific — the profile builder keeps only the entries the
  * resume actually evidences.
+ *
+ * Those tiers score job **titles**. A job **description** is scored with `skillWeightFor()`,
+ * which re-weights each skill for the role the job is (`ROLE_TIERS`).
  */
 
 export type SkillTier = 'core' | 'high' | 'mid' | 'low';
@@ -56,7 +59,29 @@ export interface SkillDef {
    * count that as a gap.
    */
   impliedBy?: string[];
+  /**
+   * Replaces the plain word match for the canonical name (aliases still match as words).
+   * For names that are ordinary words or single letters even when capitalised: "Go" opens
+   * "Go-to-Market" and "Go ahead, apply", and "R" is every initial and "R&D". The pattern
+   * accepts the name only where a technology is being named: in a list ("Python, Go, Java"),
+   * after "in / using / with", or before "developer / services / programming".
+   */
+  pattern?: RegExp;
 }
+
+/** Punctuation or a linking word that puts the next word in a list of technologies. */
+const LISTED_BEFORE = '(?<=[,/(:•|+&]\\s*|\\b(?:in|using|with|and|or|like|of|both|either|write|writing|know|knows|knowing|learn|learning)\\s+)';
+const LISTED_AFTER = '\\s*[,/)|+;]|\\s+(?:and|or)\\s+[A-Z]';
+const GO_PATTERN = new RegExp(
+  `${LISTED_BEFORE}Go\\b(?![- ](?:to\\b|live\\b|ahead\\b))` +
+  `|\\bGo(?=${LISTED_AFTER}|\\s+(?:lang|programming|developers?|engineers?|services?|experience|code|codebase|microservices|backend|skills|knowledge|proficiency|expertise|applications?|routines|modules|concurrency|runtime|SDK|APIs?)\\b)`,
+);
+const OTHER_STATS_TOOLS = '(?:Python|SAS|SQL|Stata|SPSS|MATLAB)\\b';
+const R_PATTERN = new RegExp(
+  `${LISTED_BEFORE}R(?![\\w&'-])(?=\\s*(?:[,/);.]|$)|\\s+(?:and|or|programming|language|scripts?|packages?|shiny|studio)\\b)` +
+  `|\\bR(?=\\s*[,/]\\s*${OTHER_STATS_TOOLS}|\\s+(?:or|and)\\s+${OTHER_STATS_TOOLS}|\\s+(?:programming|language|shiny|studio)\\b)`,
+  'm',
+);
 
 /**
  * Tier assignment is by how strongly the skill identifies a role, not by how hard it is:
@@ -65,12 +90,12 @@ export interface SkillDef {
  */
 export const SKILLS: SkillDef[] = [
   // ---- languages / primary frameworks (core) ----
-  { name: 'Java', tier: 'core', families: ['backend'], aliases: ['java 8', 'java 11', 'java 17', 'core java'] },
+  { name: 'Java', tier: 'core', families: ['backend'], aliases: ['java 8', 'java 11', 'java 17', 'core java'], impliedBy: ['Spring Boot', 'Spring', 'J2EE'] },
   { name: 'Spring Boot', tier: 'core', families: ['backend'], aliases: ['springboot'] },
   { name: 'C#', tier: 'core', families: ['backend'], aliases: ['c sharp', 'csharp'], impliedBy: ['.NET'] },
   { name: '.NET', tier: 'core', families: ['backend'], aliases: ['dotnet', 'asp.net', '.net core'], impliedBy: ['C#'] },
-  { name: 'Python', tier: 'core', families: ['backend', 'data-science', 'data-engineering', 'data-analytics'] },
-  { name: 'Go', tier: 'core', families: ['backend'], aliases: ['golang'], strictCase: true },
+  { name: 'Python', tier: 'core', families: ['backend', 'data-science', 'data-engineering', 'data-analytics'], impliedBy: ['Django', 'Flask', 'FastAPI', 'Pandas', 'NumPy', 'pytest'] },
+  { name: 'Go', tier: 'core', families: ['backend'], aliases: ['golang'], strictCase: true, pattern: GO_PATTERN },
   { name: 'Ruby on Rails', tier: 'core', families: ['backend'], aliases: ['rails'] },
   { name: 'PHP', tier: 'core', families: ['backend'], aliases: ['laravel'] },
   { name: 'Rust', tier: 'core', families: ['backend', 'embedded'] },
@@ -80,7 +105,7 @@ export const SKILLS: SkillDef[] = [
   { name: 'Swift', tier: 'core', families: ['mobile'] },
 
   // ---- frameworks / architecture (high) ----
-  { name: 'Spring', tier: 'high', families: ['backend'], aliases: ['spring mvc', 'spring cloud', 'spring batch', 'spring security', 'spring framework'] },
+  { name: 'Spring', tier: 'high', families: ['backend'], aliases: ['spring mvc', 'spring cloud', 'spring batch', 'spring security', 'spring framework'], impliedBy: ['Spring Boot'] },
   { name: 'Microservices', tier: 'high', families: ['backend'], aliases: ['microservice'] },
   { name: 'Full Stack', tier: 'high', families: ['fullstack'], aliases: ['full-stack', 'fullstack', 'full stack'] },
   { name: 'Django', tier: 'high', families: ['backend'] },
@@ -91,7 +116,7 @@ export const SKILLS: SkillDef[] = [
 
   // ---- frontend (mid) ----
   { name: 'Angular', tier: 'mid', families: ['frontend'], aliases: ['angularjs'] },
-  { name: 'React', tier: 'mid', families: ['frontend'], aliases: ['react.js', 'reactjs'] },
+  { name: 'React', tier: 'mid', families: ['frontend'], aliases: ['react.js', 'reactjs'], impliedBy: ['Next.js', 'Redux'] },
   { name: 'Vue', tier: 'mid', families: ['frontend'], aliases: ['vue.js', 'vuejs'] },
   { name: 'Svelte', tier: 'mid', families: ['frontend'] },
   { name: 'Next.js', tier: 'mid', families: ['frontend'], aliases: ['nextjs'] },
@@ -100,25 +125,26 @@ export const SKILLS: SkillDef[] = [
   { name: 'AWS', tier: 'mid', families: ['backend', 'devops'], aliases: ['amazon web services'] },
   { name: 'Azure', tier: 'mid', families: ['backend', 'devops'] },
   { name: 'GCP', tier: 'mid', families: ['backend', 'devops'], aliases: ['google cloud'] },
-  { name: 'Cloud', tier: 'mid', families: ['backend', 'devops'] },
+  // An umbrella word: a résumé that names a provider has it.
+  { name: 'Cloud', tier: 'mid', families: ['backend', 'devops'], impliedBy: ['AWS', 'Azure', 'GCP'] },
   { name: 'Kafka', tier: 'mid', families: ['backend', 'data-engineering'], aliases: ['apache kafka'] },
   { name: 'Hibernate', tier: 'mid', families: ['backend'] },
   { name: 'JPA', tier: 'mid', families: ['backend'] },
-  { name: 'REST', tier: 'mid', families: ['backend'], aliases: ['restful', 'rest api', 'rest apis'], strictCase: true },
+  { name: 'REST', tier: 'mid', families: ['backend'], aliases: ['restful', 'rest api', 'rest apis', 'web api', 'web apis'], strictCase: true },
   { name: 'RabbitMQ', tier: 'mid', families: ['backend'] },
 
   // ---- tooling / platform (low) ----
-  { name: 'Docker', tier: 'low', families: ['devops', 'backend'] },
-  { name: 'Kubernetes', tier: 'low', families: ['devops'], aliases: ['k8s', 'eks', 'aks'] },
+  { name: 'Docker', tier: 'low', families: ['devops', 'backend'], aliases: ['containerization', 'containerisation'], impliedBy: ['Kubernetes', 'Helm', 'OpenShift'] },
+  { name: 'Kubernetes', tier: 'low', families: ['devops'], aliases: ['k8s', 'eks', 'aks', 'gke'], impliedBy: ['Helm', 'OpenShift', 'ArgoCD'] },
   { name: 'Terraform', tier: 'low', families: ['devops'] },
   { name: 'Jenkins', tier: 'low', families: ['devops'] },
-  { name: 'CI/CD', tier: 'low', families: ['devops'], aliases: ['ci cd', 'continuous integration'] },
+  { name: 'CI/CD', tier: 'low', families: ['devops'], aliases: ['ci cd', 'continuous integration', 'continuous delivery', 'continuous deployment'], impliedBy: ['Jenkins', 'GitHub Actions', 'GitLab CI', 'ArgoCD', 'Azure DevOps'] },
   { name: 'GitHub Actions', tier: 'low', families: ['devops'] },
   { name: 'Ansible', tier: 'low', families: ['devops'] },
   { name: 'Prometheus', tier: 'low', families: ['devops'] },
   { name: 'Splunk', tier: 'low', families: ['devops', 'backend'] },
   { name: 'TypeScript', tier: 'low', families: ['frontend', 'backend'] },
-  { name: 'JavaScript', tier: 'low', families: ['frontend'] },
+  { name: 'JavaScript', tier: 'low', families: ['frontend'], impliedBy: ['TypeScript', 'React', 'Angular', 'Vue', 'Svelte', 'Next.js', 'Node.js', 'jQuery'] },
   { name: 'Node.js', tier: 'low', families: ['backend'], aliases: ['nodejs', 'node js'] },
   { name: 'HTML', tier: 'low', families: ['frontend'], aliases: ['html5'] },
   { name: 'CSS', tier: 'low', families: ['frontend'], aliases: ['css3', 'sass', 'scss'] },
@@ -145,7 +171,7 @@ export const SKILLS: SkillDef[] = [
   { name: 'SQL Server', tier: 'low', families: ['backend'], aliases: ['mssql', 'ms sql', 't-sql', 'tsql'] },
   { name: 'DB2', tier: 'low', families: ['backend'], aliases: ['ibm db2'] },
   { name: 'MariaDB', tier: 'low', families: ['backend'] },
-  { name: 'SQL', tier: 'low', families: ['backend', 'data-analytics', 'data-engineering'], strictCase: true, impliedBy: ['PostgreSQL', 'MySQL', 'Oracle', 'SQL Server', 'DB2', 'MariaDB'] },
+  { name: 'SQL', tier: 'low', families: ['backend', 'data-analytics', 'data-engineering'], strictCase: true, impliedBy: ['PostgreSQL', 'MySQL', 'Oracle', 'SQL Server', 'DB2', 'MariaDB', 'Snowflake', 'BigQuery', 'Redshift'] },
   { name: 'Maven', tier: 'low', families: ['backend'] },
   { name: 'Gradle', tier: 'low', families: ['backend'] },
   { name: 'Mockito', tier: 'low', families: ['backend', 'qa'] },
@@ -168,7 +194,7 @@ export const SKILLS: SkillDef[] = [
   { name: 'ArgoCD', tier: 'low', families: ['devops'], aliases: ['argo cd'] },
   { name: 'CloudFormation', tier: 'low', families: ['devops'], aliases: ['cloud formation', 'aws cdk'] },
   { name: 'GitLab CI', tier: 'low', families: ['devops'], aliases: ['gitlab ci/cd', 'gitlab pipelines'] },
-  { name: 'Git', tier: 'low', families: [], aliases: ['github', 'gitlab', 'bitbucket'], impliedBy: ['GitHub Actions', 'GitLab CI'] },
+  { name: 'Git', tier: 'low', families: [], aliases: ['github', 'gitlab', 'bitbucket'], impliedBy: ['GitHub Actions', 'GitLab CI', 'Azure DevOps'] },
   { name: 'Linux', tier: 'low', families: ['devops'], aliases: ['unix'] },
   { name: 'Shell Scripting', tier: 'low', families: ['devops'], aliases: ['bash', 'shell script', 'shell scripts', 'powershell'] },
   { name: 'Datadog', tier: 'low', families: ['devops'] },
@@ -183,8 +209,58 @@ export const SKILLS: SkillDef[] = [
   { name: 'Agile', tier: 'low', families: [], aliases: ['scrum', 'kanban'] },
   { name: 'TDD', tier: 'low', families: [], aliases: ['test-driven development', 'test driven development'] },
 
+  // ---- .NET ----
+  { name: 'Entity Framework', tier: 'mid', families: ['backend'], aliases: ['ef core', 'entity framework core'] },
+  { name: 'LINQ', tier: 'low', families: ['backend'], strictCase: true },
+  { name: 'Blazor', tier: 'mid', families: ['backend', 'frontend'] },
+  { name: 'WPF', tier: 'mid', families: ['backend'], strictCase: true, aliases: ['winforms', 'windows forms', 'xaml'] },
+  { name: 'VB.NET', tier: 'mid', families: ['backend'], aliases: ['visual basic'] },
+  { name: 'xUnit', tier: 'low', families: ['backend', 'qa'], aliases: ['nunit', 'mstest'] },
+  { name: 'SignalR', tier: 'low', families: ['backend'] },
+  { name: 'Dapper', tier: 'low', families: ['backend'], strictCase: true },
+  { name: 'IIS', tier: 'low', families: ['backend'], strictCase: true },
+  { name: 'Azure DevOps', tier: 'low', families: ['devops'], aliases: ['azure pipelines'] },
+
+  // ---- Python ----
+  { name: 'pytest', tier: 'low', families: ['backend', 'qa'] },
+  { name: 'Celery', tier: 'low', families: ['backend'], strictCase: true },
+  { name: 'SQLAlchemy', tier: 'low', families: ['backend'] },
+  { name: 'Pydantic', tier: 'low', families: ['backend'] },
+
+  // ---- Java platform ----
+  { name: 'JSP', tier: 'low', families: ['backend'], strictCase: true, aliases: ['servlets', 'servlet', 'jstl'] },
+  { name: 'Tomcat', tier: 'low', families: ['backend'], aliases: ['apache tomcat'] },
+  { name: 'WebLogic', tier: 'low', families: ['backend'], aliases: ['websphere', 'jboss', 'wildfly'] },
+  { name: 'JMS', tier: 'low', families: ['backend'], strictCase: true, impliedBy: ['ActiveMQ'] },
+
+  // ---- data engineering ----
+  { name: 'Flink', tier: 'mid', families: ['data-engineering'], aliases: ['apache flink'] },
+  { name: 'AWS Glue', tier: 'mid', families: ['data-engineering'], aliases: ['glue etl', 'glue jobs'] },
+  { name: 'Delta Lake', tier: 'low', families: ['data-engineering'] },
+  { name: 'Data Warehouse', tier: 'mid', families: ['data-engineering', 'data-analytics'], aliases: ['data warehousing', 'data warehouses', 'data lake', 'data lakes', 'lakehouse'], impliedBy: ['Snowflake', 'Redshift', 'BigQuery', 'Databricks'] },
+  { name: 'Fivetran', tier: 'low', families: ['data-engineering'] },
+  { name: 'Informatica', tier: 'mid', families: ['data-engineering'] },
+
+  // ---- QA ----
+  // Developer JDs ask for "automated testing" too; a résumé with any test framework has it.
+  { name: 'Test Automation', tier: 'low', families: ['qa'], aliases: ['automated testing', 'automation testing', 'automated tests', 'automation framework', 'automation frameworks'], impliedBy: ['Selenium', 'Playwright', 'Cypress', 'Appium', 'TestNG', 'JUnit', 'Mockito', 'Jest', 'Jasmine', 'pytest', 'xUnit', 'Cucumber'] },
+  { name: 'API Testing', tier: 'low', families: ['qa'], aliases: ['rest assured', 'rest-assured', 'api automation', 'api tests'], impliedBy: ['Postman'] },
+  { name: 'Appium', tier: 'low', families: ['qa'] },
+  { name: 'Manual Testing', tier: 'low', families: ['qa'], aliases: ['exploratory testing', 'functional testing'] },
+  { name: 'Regression Testing', tier: 'low', families: ['qa'], aliases: ['regression tests', 'regression suite', 'regression suites'] },
+  { name: 'Performance Testing', tier: 'low', families: ['qa'], aliases: ['load testing', 'stress testing', 'gatling'], impliedBy: ['JMeter'] },
+  { name: 'TestRail', tier: 'low', families: ['qa'], aliases: ['zephyr', 'qtest'] },
+
+  // ---- frontend / platform extras ----
+  { name: 'Storybook', tier: 'low', families: ['frontend'] },
+  // Not bare "accessibility": every EEO paragraph offers "accessibility accommodations".
+  { name: 'Web Accessibility', tier: 'low', families: ['frontend', 'design'], aliases: ['wcag', 'a11y', 'accessibility standards'] },
+  { name: 'Nginx', tier: 'low', families: ['devops'] },
+  { name: 'Istio', tier: 'low', families: ['devops'], aliases: ['service mesh', 'linkerd'] },
+  { name: 'HashiCorp Vault', tier: 'low', families: ['devops'], aliases: ['secrets manager', 'secrets management'] },
+
   // ---- specialist families (kept so a specialist resume claims them) ----
-  { name: 'Machine Learning', tier: 'core', families: ['data-science'], aliases: ['deep learning'] },
+  { name: 'Machine Learning', tier: 'core', families: ['data-science'], aliases: ['deep learning'], impliedBy: ['TensorFlow', 'PyTorch', 'scikit-learn'] },
   { name: 'TensorFlow', tier: 'high', families: ['data-science'] },
   { name: 'PyTorch', tier: 'high', families: ['data-science'] },
   { name: 'scikit-learn', tier: 'high', families: ['data-science'], aliases: ['sklearn'] },
@@ -194,7 +270,7 @@ export const SKILLS: SkillDef[] = [
   { name: 'Airflow', tier: 'high', families: ['data-engineering'] },
   { name: 'Snowflake', tier: 'high', families: ['data-engineering', 'data-analytics'] },
   { name: 'dbt', tier: 'high', families: ['data-engineering'] },
-  { name: 'ETL', tier: 'mid', families: ['data-engineering'] },
+  { name: 'ETL', tier: 'mid', families: ['data-engineering'], aliases: ['data pipelines', 'data pipeline'], impliedBy: ['Airflow', 'dbt', 'Informatica', 'AWS Glue', 'Fivetran'] },
   { name: 'Android', tier: 'core', families: ['mobile'] },
   { name: 'iOS', tier: 'core', families: ['mobile'] },
   { name: 'React Native', tier: 'high', families: ['mobile'] },
@@ -204,8 +280,9 @@ export const SKILLS: SkillDef[] = [
   { name: 'Embedded C', tier: 'core', families: ['embedded'], aliases: ['firmware', 'rtos'] },
 
   // ---- data analytics / BI ----
-  // Bare "R" is not a term: it matches "R&D" and every initial. The packages identify it.
-  { name: 'R Programming', tier: 'high', families: ['data-analytics', 'data-science'], aliases: ['r programming', 'rstudio', 'tidyverse', 'ggplot2', 'dplyr'] },
+  // Bare "R" is not a word match: it is "R&D" and every initial. `pattern` accepts it only
+  // in a list of tools ("SQL, Python, R"); the packages identify it anywhere.
+  { name: 'R Programming', tier: 'high', families: ['data-analytics', 'data-science'], aliases: ['rstudio', 'tidyverse', 'ggplot2', 'dplyr'], pattern: R_PATTERN },
   { name: 'Tableau', tier: 'high', families: ['data-analytics'] },
   { name: 'Power BI', tier: 'high', families: ['data-analytics'], aliases: ['powerbi', 'power bi', 'dax', 'power query'] },
   { name: 'Looker', tier: 'high', families: ['data-analytics'], aliases: ['lookml', 'looker studio', 'google data studio'] },
@@ -216,9 +293,9 @@ export const SKILLS: SkillDef[] = [
   { name: 'SPSS', tier: 'mid', families: ['data-analytics'], strictCase: true },
   { name: 'Statistics', tier: 'mid', families: ['data-analytics', 'data-science'], aliases: ['statistical analysis', 'statistical modeling', 'hypothesis testing', 'regression analysis'] },
   { name: 'A/B Testing', tier: 'mid', families: ['data-analytics', 'product', 'marketing'], aliases: ['a/b tests', 'a/b test', 'ab testing', 'split testing'] },
-  { name: 'Data Visualization', tier: 'mid', families: ['data-analytics'], aliases: ['data visualisation', 'data viz'] },
-  { name: 'Data Analysis', tier: 'mid', families: ['data-analytics', 'business-analysis'], aliases: ['data analytics', 'exploratory data analysis'] },
-  { name: 'Data Modeling', tier: 'mid', families: ['data-analytics'], aliases: ['data modelling', 'dimensional modeling', 'star schema'] },
+  { name: 'Data Visualization', tier: 'mid', families: ['data-analytics'], aliases: ['data visualisation', 'data viz'], impliedBy: ['Tableau', 'Power BI', 'Looker', 'Qlik'] },
+  { name: 'Data Analysis', tier: 'mid', families: ['data-analytics', 'business-analysis'], aliases: ['data analytics', 'exploratory data analysis'], impliedBy: ['Tableau', 'Power BI', 'Looker', 'Qlik', 'Statistics', 'Data Visualization', 'Pandas', 'R Programming', 'SAS'] },
+  { name: 'Data Modeling', tier: 'mid', families: ['data-analytics', 'data-engineering'], aliases: ['data modelling', 'dimensional modeling', 'star schema'] },
   { name: 'Google Analytics', tier: 'mid', families: ['data-analytics', 'marketing'], aliases: ['ga4', 'adobe analytics'] },
   { name: 'Alteryx', tier: 'mid', families: ['data-analytics'] },
   { name: 'SSRS', tier: 'mid', families: ['data-analytics'], aliases: ['ssis', 'sql server reporting services'] },
@@ -237,6 +314,8 @@ export const SKILLS: SkillDef[] = [
   { name: 'Project Management', tier: 'mid', families: ['project-management'], aliases: ['pmp', 'prince2', 'pmbok', 'project planning'] },
   { name: 'Jira', tier: 'low', families: ['project-management', 'product', 'business-analysis'], aliases: ['confluence'] },
   { name: 'Smartsheet', tier: 'low', families: ['project-management'], aliases: ['ms project', 'microsoft project'] },
+  { name: 'Backlog Management', tier: 'mid', families: ['product', 'project-management', 'business-analysis'], aliases: ['product backlog', 'backlog grooming', 'backlog refinement', 'backlog prioritization'] },
+  { name: 'OKRs', tier: 'low', families: ['product', 'project-management'], strictCase: true, aliases: ['okr'] },
   { name: 'Stakeholder Management', tier: 'mid', families: ['project-management', 'product', 'business-analysis'], aliases: ['stakeholder communication', 'stakeholder engagement'] },
 
   // ---- design ----
@@ -265,6 +344,88 @@ export const SKILLS: SkillDef[] = [
   { name: 'GAAP Accounting', tier: 'core', families: ['finance'], aliases: ['gaap', 'general ledger', 'account reconciliation', 'accounts payable', 'accounts receivable', 'month-end close'] },
   { name: 'QuickBooks', tier: 'mid', families: ['finance'], aliases: ['netsuite', 'sap fico'] },
 ];
+
+/**
+ * What a skill is worth **in a job of a given family**, where that differs from its tier.
+ *
+ * The tiers above answer "which jobs fit this résumé" and were set for a backend developer:
+ * Python 10, SQL 3, Terraform 3, Selenium 3. Scoring a DevOps, QA or analyst job description
+ * with them made Python the heaviest skill in a DevOps JD and SQL an afterthought in an
+ * analyst's. Each block lists what that role's JDs actually turn on. A skill not listed
+ * keeps its tier when it belongs to the family, and is capped at `mid` when it belongs to
+ * another one (`skillWeightFor()`).
+ */
+export const ROLE_TIERS: Partial<Record<RoleFamily, Record<string, SkillTier>>> = {
+  devops: {
+    Kubernetes: 'core', Terraform: 'core', AWS: 'core', Azure: 'core', GCP: 'core',
+    Docker: 'high', 'CI/CD': 'high', Linux: 'high', Cloud: 'high',
+    Jenkins: 'mid', 'GitHub Actions': 'mid', 'GitLab CI': 'mid', 'Azure DevOps': 'mid', Ansible: 'mid',
+    Helm: 'mid', ArgoCD: 'mid', CloudFormation: 'mid', Prometheus: 'mid', Grafana: 'mid', Datadog: 'mid',
+    'Shell Scripting': 'mid', Python: 'mid', Go: 'mid',
+  },
+  qa: {
+    'Test Automation': 'core', Selenium: 'core', Playwright: 'core', Cypress: 'core',
+    'API Testing': 'high', Appium: 'high', Java: 'high', Python: 'high', 'C#': 'high', JavaScript: 'high', TypeScript: 'high',
+    TestNG: 'mid', Cucumber: 'mid', JUnit: 'mid', pytest: 'mid', Postman: 'mid', JMeter: 'mid', Jest: 'mid',
+    'Manual Testing': 'mid', 'Regression Testing': 'mid', 'Performance Testing': 'mid', 'CI/CD': 'mid', SQL: 'mid',
+  },
+  frontend: {
+    React: 'core', Angular: 'core', Vue: 'core', TypeScript: 'core', JavaScript: 'core',
+    'Next.js': 'high', Svelte: 'high', HTML: 'high', CSS: 'high',
+    Redux: 'mid', RxJS: 'mid', GraphQL: 'mid', 'Node.js': 'mid', Jest: 'mid', Cypress: 'mid', Playwright: 'mid',
+    Tailwind: 'mid', Webpack: 'mid', 'Design Systems': 'mid', 'Web Accessibility': 'mid',
+  },
+  'data-analytics': {
+    SQL: 'core', Tableau: 'core', 'Power BI': 'core',
+    Excel: 'high', Python: 'high', 'Data Analysis': 'high', 'Data Visualization': 'high', Statistics: 'high',
+    Snowflake: 'mid', Pandas: 'mid', dbt: 'mid',
+  },
+  'data-engineering': {
+    Python: 'core', SQL: 'core', Spark: 'core',
+    Airflow: 'high', Snowflake: 'high', dbt: 'high', Databricks: 'high', ETL: 'high', Kafka: 'high',
+    'Data Modeling': 'high', 'Data Warehouse': 'high', BigQuery: 'high', Redshift: 'high', Scala: 'high', AWS: 'high',
+    Azure: 'mid', GCP: 'mid', Java: 'mid', Hadoop: 'mid',
+  },
+  'data-science': {
+    SQL: 'high', Statistics: 'high', Pandas: 'high',
+  },
+  product: {
+    'Product Roadmap': 'core',
+    'Product Discovery': 'high', 'Requirements Gathering': 'high', 'User Research': 'high', 'A/B Testing': 'high',
+    'Stakeholder Management': 'high', 'Backlog Management': 'high',
+    Agile: 'mid', Jira: 'mid', SQL: 'mid', 'Data Analysis': 'mid',
+  },
+};
+
+/** A skill from another role family is context in this job, never its heaviest skill. */
+const OFF_ROLE_CAP = TIER_WEIGHT.mid;
+
+/** Families a job title is scored as. Empty = no specific role, so plain tiers apply. */
+export function scoringFamilies(title: string | undefined): RoleFamily[] {
+  const family = title ? familyOfTitle(title) : null;
+  if (!family || family === 'generic-swe') return [];
+  // A full-stack job is a backend and a frontend job at once.
+  return family === 'fullstack' ? ['fullstack', 'backend', 'frontend'] : [family];
+}
+
+/**
+ * Weight of a skill in a job of the given families (the best of them, for full stack).
+ * With no family the tier weight is returned unchanged.
+ */
+export function skillWeightFor(name: string, families: RoleFamily[]): number {
+  const def = SKILL_BY_NAME.get(name);
+  if (!def) return 0;
+  const base = TIER_WEIGHT[def.tier];
+  if (families.length === 0) return base;
+  return Math.max(...families.map((family) => {
+    const tier = ROLE_TIERS[family]?.[name];
+    if (tier) return TIER_WEIGHT[tier];
+    // Skills with no family (Git, Agile, OAuth) are general practice in every role.
+    return def.families.length === 0 || def.families.includes(family) ? base : Math.min(base, OFF_ROLE_CAP);
+  }));
+}
+
+const SKILL_BY_NAME = new Map<string, SkillDef>(SKILLS.map((d) => [d.name, d]));
 
 /**
  * Job-title → family. Evaluated in array order, so specialist families must come BEFORE

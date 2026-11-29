@@ -93,7 +93,26 @@ Decisions not to re-litigate:
   generic-swe, backend, frontend`, band Entry→Senior, "Senior Java Full Stack Developer" = 17).
 
 **JD match** (`src/resume/jd-match.ts`): `% = Σ(weight × résumé strength) of JD skills the résumé
-has ÷ weight of all JD skills`; weight = tier × emphasis (1×, +0.5× per extra mention, max 3×) × priority.
+has ÷ weight of all JD skills`; weight = role weight × emphasis (1×, +0.5× per extra mention, max 3×) × priority.
+**Role weight** (`skillWeightFor()`, `ROLE_TIERS` in `skill-taxonomy.ts`): the job **title's**
+family sets what a skill is worth (`matchDescription(…, title)`). The tiers were set for a
+backend developer (Python 10, SQL 3, Terraform 3, Selenium 3), so `ROLE_TIERS` lists what each
+other role's JDs turn on (DevOps: Kubernetes / Terraform / AWS core; QA: Selenium / Test
+Automation core; data analyst: SQL / Tableau / Power BI core, Python high; frontend: React /
+TypeScript core…). Not listed: the tier if the skill is in that family, else capped at mid (5).
+Full stack = backend + frontend. "Software Engineer", an unclassified title or no title: plain
+tiers. Backend JDs score as before. `ProfileSkill.weight` (title score, families) is unchanged.
+**Implied skills** (`impliedBy`, chained): Cloud ← AWS/Azure/GCP, CI/CD ← Jenkins/GitHub
+Actions…, Java ← Spring Boot, JavaScript ← TypeScript/React/Angular…, Data Analysis ← Tableau/
+Power BI/Statistics…, Test Automation ← any test framework, Docker ← Kubernetes. Add one when
+a résumé naming the specific thing is marked as missing the general one.
+**Names that are ordinary words** use `SkillDef.pattern` instead of a word match: "Go" and "R"
+count only where a technology is named (in a list, after "in / using / with", before
+"developer / services"); "Go-to-Market" and "Go ahead, apply" were 30% of Go detections.
+Measured on cached JDs with one fictional résumé per role (mean % on own-role titles, before →
+after): DevOps 37 → 59, QA 19 → 39, data engineer 55 → 66, analyst 49 → 64, .NET 60 → 69,
+frontend 47 → 57, Python 47 → 55, Java 54 → 61. Still close: a data engineer or Python résumé
+on analyst JDs (shared SQL / Python); the title filter, not this score, separates those.
 **Priority** (`preferredSpans()`): a skill's optional mentions count half (all optional 0.5, two
 of four 0.75). Optional = under a "Preferred Qualifications" / "Desired Skills" / "Nice to Have"
 / "Bonus Points" heading up to the next heading (`SECTION_HEADING`), or in one sentence saying
@@ -131,7 +150,8 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   Lever `createdAt`, Ashby `publishedAt`, SmartRecruiters `releasedDate`, Workday `postedOn`
   (day-granular; dateless tenants are backfilled from the job detail), Eightfold `t_create`
   (seconds, **not** `t_update`), Rippling `createdOn` (detail endpoint only), Aurora
-  `publishedDate`, iCIMS detail JSON-LD `datePosted`. BuiltIn reposts have no original date and
+  `publishedDate`, iCIMS detail JSON-LD `datePosted`, Avature detail JSON-LD `datePosted` (the
+  list has none, so every job page is read). BuiltIn reposts have no original date and
   are shown as "(repost)".
 - Cache: SQLite `data/cache.db`, keyed by **slug + window**. The TTL scales with the window
   (a row may use at most 5% of it: today ≈ 1.2h, week ≈ 8.4h, month 24h). `forceRefresh: true` or
@@ -401,3 +421,13 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   the Jungle (bot walls). Dice is excluded by user preference. Infosys's portal has no US jobs.
 - Special cases: SAP (`POST jobs.sap.com/services/jobs/search/`, strip `[UTC]` from
   `referencedate`) and Deloitte (Avature, Puppeteer, no dates in the list) use their own scripts.
+- **Avature** (`platforms/avature.ts`, identifier `host|portal path`, e.g.
+  `delta.avature.net|en_US/careers`): a plain HTTP client gets an empty `202`, so page 1 opens
+  in the shared Chrome and the other list pages and job pages are read with `fetch()` from
+  inside that page. 10 jobs per page (`jobRecordsPerPage` is ignored). Share links also contain
+  "JobDetail", so count `li.list__item`, not links. Delta: 141 jobs, all dated, ~1 min.
+- **Airlines** (2026-11-29): Delta, United, American, JetBlue, Southwest, SkyWest, PSA, Envoy
+  Air, Allegiant, Piedmont are registered. No scraper: Frontier and Sun Country (UKG/UltiPro),
+  Mesa (ADP). Alaska/Hawaiian and Spirit are iCIMS sites the icims scrapers read 0 jobs from
+  (Spirit's portal is `externalportal-spirit`, not `careers-`). The Ashby boards `frontier`,
+  `breeze` and `envoy` are other companies.

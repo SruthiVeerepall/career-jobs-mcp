@@ -10,6 +10,7 @@ import { IcimsScraper } from './platforms/icims.js';
 import { IcimsJraScraper } from './platforms/icims-jra.js';
 import { PhenomScraper } from './platforms/phenom.js';
 import { SuccessFactorsScraper } from './platforms/successfactors.js';
+import { AvatureScraper } from './platforms/avature.js';
 import { RadancyScraper } from './platforms/radancy.js';
 import { EightfoldScraper } from './platforms/eightfold.js';
 import { RipplingScraper } from './platforms/rippling.js';
@@ -1627,6 +1628,22 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: "Fractal Analytics", slug: 'fractal-analytics', careerUrl: "https://fractal.ai/careers", platform: 'workday', platformIdentifier: "fractal|wd1|Careers" },
   { name: "LexisNexis Risk Solutions", slug: 'lexisnexis-risk-solutions', careerUrl: "https://risk.lexisnexis.com/about-us/careers", platform: 'workday', platformIdentifier: "relx|wd3|RiskSolutions" },
 
+  // ── Airlines (2026-11-29) ──────────────────────────────────────────────
+  // Hosts read from each airline's own career page, then scraped: every board returned
+  // dated postings. Southwest is registered above. Not addable: Frontier and Sun Country
+  // (UKG/UltiPro), Mesa (ADP) have no scraper; Alaska/Hawaiian and Spirit are iCIMS sites
+  // the icims scrapers read 0 jobs from. The Ashby boards "frontier", "breeze" and "envoy"
+  // are other companies, not the airlines.
+  { name: "Delta Air Lines", slug: 'delta-air-lines', careerUrl: "https://www.delta.com/us/en/careers/overview", platform: 'avature', platformIdentifier: "delta.avature.net|en_US/careers" },
+  { name: "United Airlines", slug: 'united-airlines', careerUrl: "https://careers.united.com", platform: 'phenom', platformIdentifier: "careers.united.com" },
+  { name: "American Airlines", slug: 'american-airlines', careerUrl: "https://jobs.aa.com", platform: 'successfactors', platformIdentifier: "jobs.aa.com" },
+  { name: "JetBlue", slug: 'jetblue', careerUrl: "https://careers.jetblue.com", platform: 'successfactors', platformIdentifier: "careers.jetblue.com" },
+  { name: "SkyWest Airlines", slug: 'skywest-airlines', careerUrl: "https://www.skywest.com/skywest-airline-jobs", platform: 'icims', platformIdentifier: "skywest" },
+  { name: "PSA Airlines", slug: 'psa-airlines', careerUrl: "https://www.psaairlines.com/careers", platform: 'icims', platformIdentifier: "psaairlines" },
+  { name: "Envoy Air", slug: 'envoy-air', careerUrl: "https://www.envoyair.com/careers", platform: 'icims', platformIdentifier: "envoyair" },
+  { name: "Allegiant Air", slug: 'allegiant-air', careerUrl: "https://www.allegiantair.com/careers", platform: 'lever', platformIdentifier: "allegiantair" },
+  { name: "Piedmont Airlines", slug: 'piedmont-airlines', careerUrl: "https://piedmont-airlines.com/careers", platform: 'workday', platformIdentifier: "aaregional|wd503|search" },
+
   // Job-board sources (2026-07-17) — cross-company boards; each returns direct apply
   // links with the real hiring company as companyName. Batch scripts show these as
   // "{Employer} (via {Board})". Indeed/ZipRecruiter/Glassdoor/Monster/CareerBuilder
@@ -1693,6 +1710,8 @@ class CompanyRegistry {
         return new PhenomScraper(config);
       case 'successfactors':
         return new SuccessFactorsScraper(config);
+      case 'avature':
+        return new AvatureScraper(config);
       case 'radancy':
         return new RadancyScraper(config);
       case 'eightfold':

@@ -1,6 +1,14 @@
 import type { CandidateProfile, ProfileSkill } from '../types.js';
 import { extractSkills } from './build-profile.js';
-import { NON_ENGINEERING_FAMILIES, SKILLS, skillPattern, type RoleFamily, type SkillDef } from './skill-taxonomy.js';
+import {
+  NON_ENGINEERING_FAMILIES,
+  SKILLS,
+  scoringFamilies,
+  skillPattern,
+  skillWeightFor,
+  type RoleFamily,
+  type SkillDef,
+} from './skill-taxonomy.js';
 
 const DEF_BY_NAME = new Map<string, SkillDef>(SKILLS.map((d) => [d.name, d]));
 
@@ -44,26 +52,35 @@ export interface JdMatch {
  * merely lists Python.
  *
  * `employer` (the hiring company's name) drops skills that are just that name.
+ *
+ * `title` (the job's title) sets what each skill is worth: Terraform is a core skill in a
+ * "DevOps Engineer" JD and a tool in a "Java Developer" one, SQL is core for a "Data
+ * Analyst" (`skillWeightFor()`). Without a title, or for a plain "Software Engineer", the
+ * tier weights apply as they are.
  */
 export function matchDescription(
   description: string | undefined,
   profile: CandidateProfile,
   employer?: string,
+  title?: string,
 ): JdMatch {
   if (!description || !description.trim()) {
     return { percent: null, status: 'no-description', matchedSkills: [], missingSkills: [] };
   }
   const have = new Map(profile.skills.map((s) => [s.name, skillStrength(s)]));
-  for (const def of SKILLS) {
-    // An implied skill is as strong as the strongest skill implying it: PostgreSQL used
-    // at work is SQL used at work.
-    const implied = Math.max(0, ...(def.impliedBy ?? []).map((name) => have.get(name) ?? 0));
-    if (implied > (have.get(def.name) ?? 0)) have.set(def.name, implied);
+  // An implied skill is as strong as the strongest skill implying it: PostgreSQL used at
+  // work is SQL used at work. Repeated so chains settle (Next.js → React → JavaScript).
+  for (let pass = 0; pass < 3; pass++) {
+    for (const def of SKILLS) {
+      const implied = Math.max(0, ...(def.impliedBy ?? []).map((name) => have.get(name) ?? 0));
+      if (implied > (have.get(def.name) ?? 0)) have.set(def.name, implied);
+    }
   }
 
   const optional = new Map(extractSkills(preferredText(description)).map((s) => [s.name, s.mentions]));
+  const role = scoringFamilies(title);
   const weightOf = (s: ProfileSkill) =>
-    s.weight * emphasis(s.mentions) * priority(s.mentions, optional.get(s.name) ?? 0);
+    skillWeightFor(s.name, role) * emphasis(s.mentions) * priority(s.mentions, optional.get(s.name) ?? 0);
 
   const wanted = extractSkills(description)
     .filter((s) => !namesEmployer(s, employer) && !offRole(s.name, profile, have))

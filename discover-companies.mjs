@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import https from 'node:https';
 import http from 'node:http';
+import { detectScraped } from './discover-shared.mjs';
 
 // Existing slugs to skip — read live from src/scrapers/company-registry.ts
 const EXISTING = new Set();
@@ -118,6 +119,17 @@ async function discover(name, url) {
     finalUrl = r.finalUrl || url;
     html = r.body || '';
     det = detectFromUrl(finalUrl) || detectFromHtml(html);
+  }
+
+  // A career page that is, or links to, a board on a scraped platform (UKG, Oracle, Workable,
+  // BambooHR…) is settled by the browser pass. Guessing a Greenhouse / Lever / Ashby board
+  // from the company's name here would "verify" another company's board first
+  // (Frontier Airlines → the Ashby board "frontier").
+  if (!det) {
+    const linked = [url, finalUrl, ...(html.match(/https?:\/\/[a-z0-9.-]+\.(?:oraclecloud\.com|eightfold\.ai|icims\.com|avature\.net|ultipro\.com|workable\.com|jobvite\.com|bamboohr\.com|adp\.com|taleo\.net)\/[^"'\s<>\\]*/gi) || [])]
+      .map((link) => detectScraped(link.replace(/&amp;/g, '&')))
+      .find(Boolean);
+    if (linked) return { name, url, error: `needs-browser:${linked.platform}` };
   }
 
   if (!det) {

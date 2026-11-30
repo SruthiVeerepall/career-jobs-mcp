@@ -22,8 +22,10 @@ Use it from Claude (as an [MCP](https://modelcontextprotocol.io/) server) or fro
 
 ## What it does
 
-- **Searches employers directly.** Greenhouse, Lever, Ashby, Workday, SmartRecruiters and other
-  career sites, plus LinkedIn, BuiltIn and other boards. Company-site jobs are listed first.
+- **Searches employers directly.** Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Oracle,
+  Eightfold, Phenom, SuccessFactors, iCIMS, UKG Pro, Workable, Jobvite, BambooHR, ADP, Taleo
+  and other career sites, plus LinkedIn, BuiltIn and other boards. Company-site jobs are
+  listed first.
 - **Reads your résumé** (.pdf, .docx, .txt, .md, .html) for skills, years, role type and
   seniority. Any role works: a developer gets engineering jobs, a data analyst gets analyst jobs.
 - **Filters strictly.** Last 3 days, US only, junior to Senior, no security clearance or
@@ -304,10 +306,16 @@ node probe-registry.mjs                # same, and remove companies that are def
 To add companies, put `Company Name|https://careers-url` lines in a file and run these on it, in
 order:
 
-1. `discover-companies.mjs`
-2. `discover-companies-browser.mjs`
-3. `validate-discovered.mjs` (check the sample jobs really belong to that company)
-4. `merge-registry.mjs`
+1. `discover-companies.mjs`: finds Greenhouse, Lever, Ashby, SmartRecruiters and Workday boards.
+2. `discover-companies-browser.mjs`: opens the remaining career pages in a browser. It also
+   finds Oracle, Eightfold, Phenom, SuccessFactors, Radancy, iCIMS, Avature, UKG Pro,
+   Workable, Jobvite, BambooHR, ADP and Taleo boards, and keeps one only if real, dated jobs
+   can be read from it.
+3. `validate-discovered.mjs`: prints job counts and sample jobs. Check they really belong to
+   that company.
+4. `merge-registry.mjs`: adds them to the registry, skipping any board already registered.
+
+Run `npm run build` first; steps 2 to 4 use the compiled scrapers.
 
 ### Project structure
 

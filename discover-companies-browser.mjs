@@ -7,6 +7,7 @@
 import { promises as fs } from 'node:fs';
 import puppeteer from 'puppeteer';
 import axios from 'axios';
+import { SCRAPED_PLATFORMS, closeSharedBrowser, detectScraped, hostPlatformSignals, scrapeCheck } from './discover-shared.mjs';
 
 const inputFile = process.argv[2] || 'companies-batch2.txt';
 const outBase = inputFile.replace(/\.txt$/, '');
@@ -43,7 +44,9 @@ function detect(url) {
   return null;
 }
 
-// Non-addable ATSes — recorded so the run explains *why* a company was skipped.
+// ATSes with no scraper (and, as a fallback label, ones whose identifier was not found) —
+// recorded so the run explains *why* a company was skipped. Oracle, Eightfold, Phenom,
+// SuccessFactors, Radancy, iCIMS and Avature are addable: see discover-shared.mjs.
 function otherAts(url) {
   if (/icims\.com/i.test(url)) return 'icims';
   if (/taleo\.net/i.test(url)) return 'taleo';
@@ -98,6 +101,14 @@ async function probe(browser, company) {
   const page = await browser.newPage();
   const hits = new Set();
   const others = new Set();
+  // Boards on platforms verified by scraping: "platform|identifier".
+  const scraped = new Set();
+  const hostSignals = new Set();
+  const noteScraped = (u) => {
+    const d = detectScraped(u);
+    if (d) scraped.add(`${d.platform}|${d.identifier}`);
+    for (const p of hostPlatformSignals(u)) hostSignals.add(p);
+  };
   try {
     await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36');
     await page.setViewport({ width: 1280, height: 900 });
@@ -108,6 +119,7 @@ async function probe(browser, company) {
       if (d) hits.add(`${d.platform}|${d.identifier}`);
       const o = otherAts(u);
       if (o) others.add(o);
+      noteScraped(u);
       if (['image', 'font', 'media'].includes(req.resourceType())) req.abort().catch(() => {});
       else req.continue().catch(() => {});
     });
@@ -130,6 +142,12 @@ async function probe(browser, company) {
       }
     }
     for (const o of [otherAts(page.url()), otherAts(html.slice(0, 400000))]) if (o) others.add(o);
+    // Links to an Oracle / Eightfold / iCIMS / Avature board, and vendor names in the markup.
+    for (const u of html.match(/https?:\/\/[a-z0-9.-]+\.(?:oraclecloud\.com|eightfold\.ai|icims\.com|avature\.net|ultipro\.com|workable\.com|jobvite\.com|bamboohr\.com|adp\.com|taleo\.net)\/[^"'\s<>\\]*/gi) || []) noteScraped(u.replace(/&amp;/g, '&'));
+    for (const p of hostPlatformSignals(html.slice(0, 400000))) hostSignals.add(p);
+    // Phenom, SuccessFactors, Radancy and iCIMS-JRA sites are identified by their own host.
+    const pageHost = (() => { try { return new URL(page.url()).hostname.toLowerCase(); } catch { return ''; } })();
+    if (pageHost) for (const p of hostSignals) scraped.add(`${p}|${pageHost}`);
   } catch { /* fall through to whatever was captured */ } finally {
     await page.close().catch(() => {});
   }
@@ -141,6 +159,20 @@ async function probe(browser, company) {
       return { ...company, platform, identifier, verified: true };
     }
   }
+  // No API board: try the scraped platforms, reading real jobs with the project's scraper.
+  const tried = [];
+  const candidates = [...scraped]
+    .map((hit) => { const [platform, ...rest] = hit.split('|'); return { platform, identifier: rest.join('|') }; })
+    .sort((a, b) => SCRAPED_PLATFORMS.indexOf(a.platform) - SCRAPED_PLATFORMS.indexOf(b.platform))
+    .slice(0, 6);
+  for (const c of candidates) {
+    const check = await scrapeCheck({ name: company.name, ...c });
+    if (check.ok) {
+      return { ...company, ...c, verified: true, jobs: check.count, dated: check.dated, us: check.us, recent: check.recent, sample: check.sample };
+    }
+    tried.push(`${c.platform}:${c.identifier} → ${check.error ?? `${check.count} jobs, ${check.dated} dated`}`);
+  }
+  if (tried.length) return { ...company, error: `no-readable-board (${tried.join('; ')})` };
   return { ...company, error: others.size ? `unsupported-ats:${[...others].join(',')}` : 'no-ats-found' };
 }
 
@@ -165,7 +197,8 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     }
     results.push(r);
     done++;
-    console.log(`${String(done).padStart(3)}/${targets.length} ${c.name.padEnd(32)} ${r.verified ? '✓ ' + r.platform + ':' + r.identifier : '✗ ' + r.error}`);
+    const found = r.verified ? `✓ ${r.platform}:${r.identifier}${r.jobs !== undefined ? ` (${r.jobs} jobs, ${r.us} US)` : ''}` : '✗ ' + r.error;
+    console.log(`${String(done).padStart(3)}/${targets.length} ${c.name.padEnd(32)} ${found}`);
     if (done % 10 === 0) {
       await fs.writeFile(`discovered-browser-${outBase}.json`,
         JSON.stringify({ verified: results.filter(x => x.verified), failed: results.filter(x => !x.verified) }, null, 2));
@@ -178,3 +211,15 @@ const verified = results.filter(r => r.verified);
 console.log(`\n=== browser pass: ${verified.length} newly verified / ${results.length} tried ===`);
 await fs.writeFile(`discovered-browser-${outBase}.json`, JSON.stringify({ verified, failed: results.filter(r => !r.verified) }, null, 2));
 console.log(`Wrote discovered-browser-${outBase}.json`);
+
+// Fold the newly verified boards into the step-1 file, which is what validate-discovered.mjs
+// and merge-registry.mjs read.
+if (verified.length) {
+  const names = new Set(verified.map((r) => r.name));
+  prior.verified = [...prior.verified.filter((r) => !names.has(r.name)), ...verified];
+  prior.failed = (prior.failed || []).filter((r) => !names.has(r.name));
+  await fs.writeFile(`discovered-${outBase}.json`, JSON.stringify(prior, null, 2));
+  console.log(`Added ${verified.length} to discovered-${outBase}.json`);
+}
+await closeSharedBrowser();
+process.exit(0);

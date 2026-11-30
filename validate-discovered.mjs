@@ -3,6 +3,7 @@
 // (from the brute-force slug fallback) can be spotted and dropped.
 import { promises as fs } from 'node:fs';
 import axios from 'axios';
+import { SCRAPED_PLATFORMS, closeSharedBrowser, scrapeCheck } from './discover-shared.mjs';
 
 const inputFile = process.argv[2] || 'companies-batch2.txt';
 const outBase = inputFile.replace(/\.txt$/, '');
@@ -45,6 +46,21 @@ async function inspect(r) {
       const list = res.data?.jobPostings || [];
       return { boardName: `${tenant}/${site}`, count: res.data?.total, sample: list.slice(0, 3).map(j => `${j.title} @ ${j.locationsText}`) };
     }
+    // Oracle, Eightfold, Phenom, SuccessFactors, Radancy, iCIMS, Avature: no "list this
+    // board" API, so read it with the project's own scraper. A board with no jobs, or none
+    // with a date, must not be merged (the strict date gate would drop everything).
+    if (SCRAPED_PLATFORMS.includes(platform)) {
+      const check = await scrapeCheck(r);
+      return {
+        boardName: identifier,
+        count: check.count,
+        dated: check.dated,
+        us: check.us,
+        recent: check.recent,
+        sample: check.sample,
+        error: check.error ?? (check.ok ? undefined : 'no dated jobs: do not merge'),
+      };
+    }
   } catch (e) {
     return { error: e.message };
   }
@@ -56,8 +72,12 @@ for (const r of data.verified) {
   const info = await inspect(r);
   out.push({ ...r, ...info });
   console.log(`\n${r.name}  [${r.platform}:${r.identifier}]`);
-  console.log(`  board=${info.boardName}  jobs=${info.count}${info.error ? '  ERR=' + info.error : ''}`);
+  const scraped = info.dated !== undefined ? `  dated=${info.dated}  US=${info.us}  last30d=${info.recent}` : '';
+  console.log(`  board=${info.boardName}  jobs=${info.count}${scraped}${info.error ? '  ERR=' + info.error : ''}`);
   for (const s of info.sample || []) console.log(`    - ${s}`);
 }
 await fs.writeFile(`validated-${outBase}.json`, JSON.stringify(out, null, 2));
 console.log(`\nWrote validated-${outBase}.json`);
+// The iCIMS and Avature scrapers use the shared Chrome; without this the script never exits.
+await closeSharedBrowser();
+process.exit(0);

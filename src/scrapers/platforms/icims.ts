@@ -17,7 +17,8 @@ interface IcimsRawJob {
 /**
  * iCIMS scraper.
  *
- * platformIdentifier: "{tenant}" — e.g. "statefarm", "libertymutual"
+ * platformIdentifier: "{tenant}" — e.g. "statefarm", "libertymutual" — or the portal's full
+ * host when it is not careers-{tenant}.icims.com.
  *
  * iCIMS sites are JS-rendered and use a self-loading iframe pattern. The actual
  * job postings live in an inner frame at `careers-{tenant}.icims.com/jobs/...?in_iframe=1`.
@@ -28,7 +29,9 @@ export class IcimsScraper extends BaseScraper {
     const tenant = this.config.platformIdentifier;
     if (!tenant) throw new Error(`iCIMS scraper for ${this.config.name} missing platformIdentifier`);
 
-    const baseHost = `https://careers-${tenant}.icims.com`;
+    // Most portals are careers-{tenant}.icims.com; some tenants name theirs differently
+    // (externalportal-spirit.icims.com), so a full host is accepted as the identifier too.
+    const baseHost = tenant.includes('.') ? `https://${tenant}` : `https://careers-${tenant}.icims.com`;
     const all: JobListing[] = [];
     const maxPages = Number(process.env.ICIMS_MAX_PAGES ?? 5);
     const seenIds = new Set<string>();
@@ -111,6 +114,14 @@ export class IcimsScraper extends BaseScraper {
       await withTimeout(p.goto(url, { waitUntil: 'networkidle2' }), timeout, `goto ${url}`);
       // Give the inner frame time to render
       await new Promise((r) => setTimeout(r, 2500));
+
+      // Some tenants (Alaska Airlines, Spirit) put the portal behind a "confirm you are
+      // human" check. That is not an empty board: say so instead of reporting 0 jobs, and
+      // do not try to get past it.
+      const title = await p.title().catch(() => '');
+      if (/confirm you are human|verify you are human|human verification|just a moment/i.test(title)) {
+        throw new Error(`iCIMS portal ${hostFromUrl(url)} is behind a bot check ("${title}")`);
+      }
 
       // Find the inner content frame (the one not equal to main URL)
       let target: Frame | null = null;

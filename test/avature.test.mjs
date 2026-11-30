@@ -70,3 +70,41 @@ test('job page without a usable posting date keeps no date (never a guessed one)
   const noDate = '<script type="application/ld+json">{"@type":"JobPosting","datePosted":"soon","description":"Fly."}</script>';
   assert.deepEqual(parseAvatureDetail(noDate), { postedDate: undefined, description: 'Fly.' });
 });
+
+// The other list theme, served by portals on the employer's own host.
+const article = (title, slug, id, place, posted) => `
+  <article class="article article--result" id="article--1">
+    <div class="article__header"><div class="article__header__text">
+      <h3 class="article__header__text__title title title--07">
+        <a class="link" href="https://careers.northwind.example/en_US/jobs/JobDetail/${slug}/${id}"> ${title} </a>
+      </h3>
+      <div class="article__header__text__subtitle">
+        <span class="list-item-location">${place}</span> <span class="separator" aria-hidden="true">&nbsp;&#8226;&nbsp;</span>
+        <span class="list-item-ref">Job ID: ${id}</span> <span class="separator" aria-hidden="true">&nbsp;&#8226;&nbsp;</span>
+        <span class="list-item-posted">${posted}</span>
+      </div>
+    </div></div>
+    <div class="article__footer">
+      <a class="button button--apply" href="https://careers.northwind.example/en_US/jobs/JobDetail/${slug}/${id}"> Apply </a>
+    </div>
+  </article>`;
+
+test('article-theme list page: location kept as written, posting date read from the list', () => {
+  const html = article('Software Engineer', 'Software-Engineer', 20146, 'Denver, CO, United States', '09-Jul-2026')
+    + article('Claims Analyst', 'Claims-Analyst', 20202, 'Tokyo, Japan', 'Recently');
+  assert.deepEqual(parseAvatureList(html), [
+    {
+      id: '20146',
+      title: 'Software Engineer',
+      url: 'https://careers.northwind.example/en_US/jobs/JobDetail/Software-Engineer/20146',
+      location: 'Denver, CO, United States',
+      postedDate: '2026-07-09T00:00:00.000Z',
+    },
+    {
+      id: '20202',
+      title: 'Claims Analyst',
+      url: 'https://careers.northwind.example/en_US/jobs/JobDetail/Claims-Analyst/20202',
+      location: 'Tokyo, Japan',
+    },
+  ]);
+});

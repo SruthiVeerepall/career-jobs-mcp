@@ -5,8 +5,6 @@ import { getBrowser } from '../../utils/browser.js';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-/** Avature serves 10 jobs a page whatever `jobRecordsPerPage` says. */
-const PAGE_SIZE = 10;
 const DETAIL_CONCURRENCY = 5;
 
 export interface AvatureListItem {
@@ -14,6 +12,8 @@ export interface AvatureListItem {
   title: string;
   url: string;
   location?: string;
+  /** Only the "article" list theme shows a date; the "list" theme has none. */
+  postedDate?: string;
 }
 
 export interface AvatureDetail {
@@ -22,7 +22,7 @@ export interface AvatureDetail {
 }
 
 /**
- * Avature career portal scraper (Delta Air Lines).
+ * Avature career portal scraper (Delta Air Lines, MetLife).
  *
  * platformIdentifier: "{host}|{portal path}", e.g. "delta.avature.net|en_US/careers".
  *
@@ -36,6 +36,11 @@ export interface AvatureDetail {
  *   date and is dropped by the strict window, like any undated job.
  * - Locations come as "United States, Georgia, Atlanta." (country first, trailing period)
  *   and are turned into "Atlanta, Georgia, United States".
+ * - A portal on the employer's own host (www.metlifecareers.com) uses another list theme:
+ *   `<article class="article--result">`, 6 per page, location already city first, and a
+ *   "09-Jul-2026" posting date in the list. Those jobs keep the list date and their job
+ *   pages are not read (the description is fetched later, like any job without one).
+ *   The page size is whatever the first page holds; `jobRecordsPerPage` is ignored.
  */
 export class AvatureScraper extends BaseScraper {
   async fetchJobs(filters: SearchFilters): Promise<JobListing[]> {
@@ -45,7 +50,7 @@ export class AvatureScraper extends BaseScraper {
     }
     const base = `https://${host}/${portal.replace(/^\/+|\/+$/g, '')}`;
     const listUrl = (offset: number) => `${base}/SearchJobs/?jobOffset=${offset}`;
-    const maxPages = Number(process.env.AVATURE_MAX_PAGES ?? 40);
+    const maxPages = Number(process.env.AVATURE_MAX_PAGES ?? 100);
 
     const browser = await getBrowser();
     const page = await browser.newPage();
@@ -56,19 +61,22 @@ export class AvatureScraper extends BaseScraper {
 
       const items = new Map<string, AvatureListItem>();
       let html = await page.content();
+      let pageSize = 0;
       for (let n = 0; n < maxPages; n++) {
         const found = parseAvatureList(html);
+        if (n === 0) pageSize = found.length;
         const before = items.size;
         for (const item of found) if (!items.has(item.id)) items.set(item.id, item);
         // A short page is the last one; a page of repeats means the offset ran past the end.
-        if (found.length < PAGE_SIZE || items.size === before) break;
-        html = await fetchInPage(page, listUrl((n + 1) * PAGE_SIZE));
+        if (found.length === 0 || found.length < pageSize || items.size === before) break;
+        html = await fetchInPage(page, listUrl((n + 1) * pageSize));
       }
 
       const list = [...items.values()];
       const details = new Map<string, AvatureDetail>();
-      for (let i = 0; i < list.length; i += DETAIL_CONCURRENCY) {
-        await Promise.all(list.slice(i, i + DETAIL_CONCURRENCY).map(async (item) => {
+      const undated = list.filter((item) => !item.postedDate);
+      for (let i = 0; i < undated.length; i += DETAIL_CONCURRENCY) {
+        await Promise.all(undated.slice(i, i + DETAIL_CONCURRENCY).map(async (item) => {
           details.set(item.id, parseAvatureDetail(await fetchInPage(page, item.url)));
         }));
       }
@@ -82,7 +90,7 @@ export class AvatureScraper extends BaseScraper {
           locations: item.location ? [item.location] : [],
           level: this.normalizeJobLevel(item.title),
           applyUrl: item.url,
-          postedDate: details.get(item.id)?.postedDate,
+          postedDate: item.postedDate ?? details.get(item.id)?.postedDate,
           description: details.get(item.id)?.description,
           sourceUrl: this.config.careerUrl,
           scrapedAt,
@@ -121,7 +129,44 @@ export function parseAvatureList(html: string): AvatureListItem[] {
     const place = spans.find((s) => s && !/^ref\s*#/i.test(s));
     items.push({ id, title, url, location: place ? cityFirst(place) : undefined });
   }
+  return items.length > 0 ? items : parseArticleList(html);
+}
+
+/** The "article" list theme: location already city first, posting date in the list. */
+function parseArticleList(html: string): AvatureListItem[] {
+  const items: AvatureListItem[] = [];
+  for (const block of html.split(/<article[^>]*class="[^"]*\barticle--result\b[^"]*"/i).slice(1)) {
+    const link = block.match(/article__header__text__title[^>]*>\s*<a[^>]*href="([^"]+JobDetail[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const url = decodeEntities(link[1]);
+    const id = url.match(/[?&]jobId=(\d+)/)?.[1] ?? url.match(/\/(\d+)(?:[?#]|$)/)?.[1];
+    const title = text(link[2]);
+    if (!id || !title) continue;
+    const item: AvatureListItem = { id, title, url, location: spanText(block, 'list-item-location') || undefined };
+    const postedDate = listDate(spanText(block, 'list-item-posted'));
+    if (postedDate) item.postedDate = postedDate;
+    items.push(item);
+  }
   return items;
+}
+
+/** Text of the first <span> carrying the given class inside a block. */
+function spanText(block: string, className: string): string {
+  for (const m of block.matchAll(/<span[^>]*class="([^"]*)"[^>]*>([\s\S]*?)<\/span>/gi)) {
+    if (m[1].split(/\s+/).includes(className)) return text(m[2]);
+  }
+  return '';
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** "09-Jul-2026" → ISO date; anything else → undefined (never a guessed date). */
+function listDate(value: string): string | undefined {
+  const m = value.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+  const month = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
+  if (!m || month < 0) return undefined;
+  const date = new Date(Date.UTC(Number(m[3]), month, Number(m[1])));
+  return date.getUTCDate() === Number(m[1]) ? date.toISOString() : undefined;
 }
 
 /** Posting date and description from a job page's JSON-LD `JobPosting`. */

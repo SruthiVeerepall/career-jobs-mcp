@@ -151,7 +151,9 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   (day-granular; dateless tenants are backfilled from the job detail), Eightfold `t_create`
   (seconds, **not** `t_update`), Rippling `createdOn` (detail endpoint only), Aurora
   `publishedDate`, iCIMS detail JSON-LD `datePosted`, Avature detail JSON-LD `datePosted` (the
-  list has none, so every job page is read). BuiltIn reposts have no original date and
+  list has none, so every job page is read), UKG `PostedDate`, Workable `published_on`,
+  Jobvite XML feed `<date>`, BambooHR detail `datePosted`, ADP `postingDate`, Taleo's date
+  column. BuiltIn reposts have no original date and
   are shown as "(repost)".
 - Cache: SQLite `data/cache.db`, keyed by **slug + window**. The TTL scales with the window
   (a row may use at most 5% of it: today ≈ 1.2h, week ≈ 8.4h, month 24h). `forceRefresh: true` or
@@ -177,7 +179,7 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
 | `node install-auto-apply.mjs --resume <path>` | Register `jobquest://` links (Windows, HKCU) → `jobquest-link.mjs`. `--status`, `--uninstall`. Re-run after moving the repo or Node |
 | `node probe-registry.mjs` (`--dry-run`, `--platform X`) | Health-check the registry; removes only definitive 404s |
 | `node repair-uncertain.mjs`, `repair-uncertain-tenants.mjs`, `repair-uncertain-browser2.mjs` | Find replacement identifiers for *uncertain* entries (never delete) |
-| `node discover-companies.mjs`, `discover-companies-browser.mjs`, `validate-discovered.mjs`, `merge-registry.mjs` | Add companies (see below) |
+| `node discover-companies.mjs`, `discover-companies-browser.mjs`, `validate-discovered.mjs`, `merge-registry.mjs` `<file.txt>` | Add companies, in that order (see Registry). `discover-shared.mjs` holds the scraped-platform detection and the scrape check they share |
 | `node get-5-companies.mjs`, `deloitte-scrape.mjs`, `fetch-sap-infosys.mjs` | Special scrapers for SAP, Deloitte and similar |
 
 ---
@@ -409,13 +411,34 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   `discover-companies-browser.mjs` → `validate-discovered.mjs` (**mandatory**: read the sample
   postings, because slug guesses often hit a different company's board) → `merge-registry.mjs`.
   Reject boards with 0 jobs or **no dates** (the strict gate drops everything).
+- **Two kinds of platform** (`discover-shared.mjs`). *API platforms* (Greenhouse, Lever, Ashby,
+  SmartRecruiters, Workday) are verified with one public API call. *Scraped platforms*
+  (Eightfold, Oracle, Phenom, SuccessFactors, Radancy, iCIMS-JRA, iCIMS, Avature, UKG,
+  Workable, Jobvite, BambooHR, ADP, Taleo) have no such API or are not guessed by name.
+  Step 1 leaves a career page that is, or links to, one of their boards to the browser pass
+  (`needs-browser:<platform>`) instead of guessing a Greenhouse / Lever / Ashby board from the
+  company's name. For them the browser pass reads the identifier from the company's own career page
+  (`detectScraped()`: Eightfold `host|domain` from `…/api/apply/v2/jobs?domain=`, Oracle
+  `host|site` from `/CandidateExperience/en/sites/<site>`, iCIMS tenant, Avature
+  `host|portal`; Phenom / SuccessFactors / Radancy / iCIMS-JRA = the career site's own host
+  when the page loads that vendor's assets) and counts it verified only when the project's
+  scraper reads **dated jobs** from it (`scrapeCheck()`, needs `npm run build`). The browser
+  pass writes its finds back into `discovered-<file>.json`, so validate and merge see them.
+  `merge-registry.mjs` takes every platform and skips a board already registered under
+  another name. First run (2026-11-29): 13 of 16 large employers the old scripts gave up on
+  (Kroger, Marriott, Hilton, Sherwin-Williams on Oracle; Lam, Eaton, NetApp, Mayo Clinic on
+  Eightfold; PepsiCo, Paychex, Booking on iCIMS-JRA; Ford, Chevron on Radancy).
+- **iCIMS** accepts a full portal host as identifier (not every portal is `careers-<tenant>`).
+  A portal behind a "confirm you are human" check (Alaska Airlines, Spirit) throws instead of
+  reading 0 jobs; do not try to get past it. Spirit's own site API reports 0 open jobs.
 - **One board, one entry.** Check `platform|platformIdentifier` isn't already present, and check
   the acquirer isn't already registered.
 - **Probe:** transient failures (5xx/429/timeout) are *uncertain* and kept; only a definitive
   404 deletes. A 404 usually means the company changed ATS, so re-discover before deleting.
   Routing to `custom` is not a fix (it sets no dates).
 - **Workday:** 422 = the tenant doesn't exist (wrong identifier, not CSRF); 404 = tenant fine,
-  site name stale. Eightfold throttles after repeated sweeps; treat a burst of Eightfold failures
+  site name stale. A tenant can move cluster (NXP `wd3` → `wd116`, 422 on the old one): the
+  company's `<tenant>.myworkdayjobs.com/<site>` page names the new one. Eightfold throttles after repeated sweeps; treat a burst of Eightfold failures
   as throttling.
 - Not scrapable: Indeed, ZipRecruiter, Glassdoor, Monster, CareerBuilder, Hiring Cafe, Welcome to
   the Jungle (bot walls). Dice is excluded by user preference. Infosys's portal has no US jobs.
@@ -426,8 +449,42 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   in the shared Chrome and the other list pages and job pages are read with `fetch()` from
   inside that page. 10 jobs per page (`jobRecordsPerPage` is ignored). Share links also contain
   "JobDetail", so count `li.list__item`, not links. Delta: 141 jobs, all dated, ~1 min.
+  A portal on the employer's own host (`www.metlifecareers.com|en_US/ml`) uses another list
+  theme: `article.article--result`, 6 per page, location already city first, and a
+  "09-Jul-2026" date in the list, so its job pages are not read. The page size is whatever
+  page 1 holds. MetLife: 419 jobs, all dated (2026-11-30).
+- **UKG Pro / UltiPro** (`platforms/ukg.ts`, `host|tenant|board id`, all three in the board URL
+  `recruiting2.ultipro.com/<tenant>/JobBoard/<guid>/`): plain `POST
+  …/JobBoardView/LoadSearchResults` (`Top`/`Skip`), `PostedDate` absolute.
+- **Workable company board** (`platforms/workable.ts`, account slug): one `GET
+  apply.workable.com/api/v1/widget/accounts/<account>?details=true`, `published_on`. Not
+  `workable-jobs` (the cross-company board). **Workable rate-limits hard**: a few hundred widget
+  calls in a row returned 429 for well over half an hour, so never look boards up by guessed
+  name in bulk, and a 429 during discovery means "retry later", not "no board".
+- **Jobvite** (`platforms/jobvite.ts`, slug in `jobs.jobvite.com/<slug>`): the list and job
+  pages have **no date**. The careers page embeds `companyEId: '<id>'`; the dated feed is
+  `app.jobvite.com/CompanyJobs/Xml.aspx?c=<id>` (`<date>` is MM/DD/YYYY; Nutanix's is 6.5 MB).
+  **The feed host allows ~1 request per 11s across all companies** (`429`, `Retry-After: 11`):
+  7 boards back to back all failed, 20s apart all passed. Feed calls share one queue
+  (`queuedFeed()`, 12s gap, waits out `Retry-After`), and the orchestrator gives
+  `QUEUED_PLATFORMS` (jobvite) 4× the time budget. 13 boards = ~3.5 min, all read. Each new
+  Jobvite company adds ~12s to a cold full search; a 429 while validating means "retry".
+- **BambooHR** (`platforms/bamboohr.ts`, subdomain): `/careers/list` has no date or country, so
+  each job's `/careers/<id>/detail` is read (`datePosted`, `addressCountry`, description). An
+  unknown subdomain serves the marketing page (HTML), reported as "not a careers site". The
+  board has no company name, so a name-guessed board needs a job-title overlap as proof.
+- **ADP Recruiting** (`platforms/adp.ts`, site name in `myjobs.adp.com/<site>/cx`; old
+  `recruiting.adp.com/srccar/public/RTI.home?c=…` links redirect there): `GET
+  myjobs.adp.com/public/staffing/v1/career-site/<site>` returns `myJobsToken`, which the
+  job-requisitions call needs as the `myjobstoken` header. The list loads ~15s after the page,
+  so a short browser probe misses it. ADP Workforce Now career centres are a different product.
+- **Taleo Enterprise** (`platforms/taleo.ts`, `host|section`): the section page embeds
+  `portal=<n>`; `POST /careersection/rest/jobboard/searchjobs?lang=en&portal=<n>` returns rows
+  of **employer-configured columns** (title = `column[linkedColumn]`, places =
+  `locationsColumns`, date = the column that reads as a date). Capped at `TALEO_MAX_PAGES` (20 ×
+  25). Old-style sections (United's `ual-pro…/10400`) have no portal number / answer
+  `careerSectionUnAvailable` and throw. "Multiple Locations" becomes no location.
 - **Airlines** (2026-11-29): Delta, United, American, JetBlue, Southwest, SkyWest, PSA, Envoy
-  Air, Allegiant, Piedmont are registered. No scraper: Frontier and Sun Country (UKG/UltiPro),
-  Mesa (ADP). Alaska/Hawaiian and Spirit are iCIMS sites the icims scrapers read 0 jobs from
-  (Spirit's portal is `externalportal-spirit`, not `careers-`). The Ashby boards `frontier`,
+  Air, Allegiant, Piedmont, Frontier and Sun Country (UKG), Mesa (ADP) are registered.
+  Alaska/Hawaiian and Spirit: iCIMS portals behind a bot check (see above). The Ashby boards `frontier`,
   `breeze` and `envoy` are other companies.

@@ -11,6 +11,12 @@ import { IcimsJraScraper } from './platforms/icims-jra.js';
 import { PhenomScraper } from './platforms/phenom.js';
 import { SuccessFactorsScraper } from './platforms/successfactors.js';
 import { AvatureScraper } from './platforms/avature.js';
+import { WorkableScraper } from './platforms/workable.js';
+import { UkgScraper } from './platforms/ukg.js';
+import { JobviteScraper } from './platforms/jobvite.js';
+import { BambooHrScraper } from './platforms/bamboohr.js';
+import { AdpScraper } from './platforms/adp.js';
+import { TaleoScraper } from './platforms/taleo.js';
 import { RadancyScraper } from './platforms/radancy.js';
 import { EightfoldScraper } from './platforms/eightfold.js';
 import { RipplingScraper } from './platforms/rippling.js';
@@ -151,7 +157,7 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "Blue Yonder", slug: 'blue-yonder', careerUrl: "https://blueyonder.com/about/careers", platform: 'lever', platformIdentifier: "blue" },
 { name: "Coupa Software", slug: 'coupa-software', careerUrl: "https://www.coupa.com/company/careers", platform: 'lever', platformIdentifier: "coupa" },
 { name: "TriNet", slug: 'trinet', careerUrl: "https://www.trinet.com/about-us/careers", platform: 'lever', platformIdentifier: "trinet" },
-{ name: "MetLife", slug: 'metlife', careerUrl: "https://jobs.metlife.com", platform: 'lever', platformIdentifier: "metlife" },
+{ name: "MetLife", slug: 'metlife', careerUrl: "https://www.metlifecareers.com/en_US/ml", platform: 'avature', platformIdentifier: "www.metlifecareers.com|en_US/ml" },
 { name: "Blue Origin", slug: 'blue-origin', careerUrl: "https://www.blueorigin.com/careers", platform: 'lever', platformIdentifier: "blueorigin" },
 { name: "Zoox", slug: 'zoox', careerUrl: "https://zoox.com/careers", platform: 'lever', platformIdentifier: "zoox" },
 { name: "Lyra Health", slug: 'lyra-health', careerUrl: "https://www.lyrahealth.com/careers", platform: 'lever', platformIdentifier: "lyrahealth" },
@@ -545,7 +551,7 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "Cleveland Clinic", slug: 'cleveland-clinic', careerUrl: "https://jobs.clevelandclinic.org", platform: 'workday', platformIdentifier: "ccf|wd1|ClevelandClinicCareers" },
 { name: "AdventHealth", slug: 'adventhealth', careerUrl: "https://jobs.adventhealth.com", platform: 'workday', platformIdentifier: "adventhealth|wd12|AH_External_Career_Site" },
 { name: "Intermountain Healthcare", slug: 'intermountain-healthcare', careerUrl: "https://intermountainhealthcare.org/careers", platform: 'workday', platformIdentifier: "imh|wd108|IntermountainCareers" },
-{ name: "23andMe", slug: '23andme', careerUrl: "https://www.23andme.com/careers", platform: 'workday', platformIdentifier: "23andme|wd5|23" },
+{ name: "23andMe", slug: '23andme', careerUrl: "https://www.23andme.org/careers/", platform: 'rippling', platformIdentifier: "23andme" },
 // Gainsight removed — its Workday tenant answers 403 to every request, browser UA and
 // CSRF prefetch included, and gainsight.com/careers serves a Cloudflare challenge.
 { name: "Lloyds", slug: 'lloyds', careerUrl: "https://www.lloydsbankinggroup.com/careers", platform: 'workday', platformIdentifier: "lbg|wd3|lbg_Careers" },
@@ -563,7 +569,7 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: 'Twitch', slug: 'twitch', careerUrl: 'https://www.twitch.tv/careers', platform: 'greenhouse', platformIdentifier: 'twitch' },
 { name: 'Datadog', slug: 'datadog', careerUrl: 'https://www.datadoghq.com/careers', platform: 'greenhouse', platformIdentifier: 'datadog' },
 { name: 'Lyft', slug: 'lyft', careerUrl: 'https://www.lyft.com/careers', platform: 'greenhouse', platformIdentifier: 'lyft' },
-{ name: 'Shein', slug: 'shein', careerUrl: 'https://www.shein.com/careers', platform: 'greenhouse', platformIdentifier: 'shein' },
+{ name: 'Shein', slug: 'shein', careerUrl: 'https://careers.shein.com/', platform: 'oracle-orc', platformIdentifier: 'fa-exjq-saasfaprod1.fa.ocs.oraclecloud.com|CX_1' },
 { name: 'Coursera', slug: 'coursera', careerUrl: 'https://www.coursera.org/careers', platform: 'greenhouse', platformIdentifier: 'coursera' },
 { name: 'Rocket Lawyer', slug: 'rocket-lawyer', careerUrl: 'https://www.rocketlawyer.com/careers', platform: 'greenhouse', platformIdentifier: 'rocketlawyer' },
 { name: 'Airtable', slug: 'airtable', careerUrl: 'https://airtable.com/careers', platform: 'greenhouse', platformIdentifier: 'airtable' },
@@ -809,7 +815,6 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: "Braze", slug: 'braze', careerUrl: "https://www.braze.com/company/careers", platform: 'greenhouse', platformIdentifier: "braze" },
   { name: "Iterable", slug: 'iterable', careerUrl: "https://iterable.com/careers/", platform: 'ashby', platformIdentifier: "iterable" },
   { name: "Sprout Social", slug: 'sprout-social', careerUrl: "https://sproutsocial.com/careers/", platform: 'greenhouse', platformIdentifier: "sproutsocial" },
-  { name: "Clari", slug: 'clari', careerUrl: "https://www.clari.com/careers/", platform: 'lever', platformIdentifier: "clari" },
   { name: "Highspot", slug: 'highspot', careerUrl: "https://www.highspot.com/careers/", platform: 'lever', platformIdentifier: "highspot" },
   { name: "6sense", slug: '6sense', careerUrl: "https://6sense.com/careers", platform: 'greenhouse', platformIdentifier: "6sense" },
   { name: "2U", slug: '2u', careerUrl: "https://2u.com/careers/", platform: 'greenhouse', platformIdentifier: "2u" },
@@ -1030,7 +1035,7 @@ const PRECONFIGURED: CompanyConfig[] = [
   // NXP: 422 on 2026-11-07, but the identifier is the one nxp.com/careers links to and the
   // tenant's own page redirected to Workday's maintenance page (other wd3 tenants were 200).
   // An outage, like Ciena's — re-probe before re-pointing.
-  { name: "NXP Semiconductors", slug: 'nxp-semiconductors', careerUrl: "https://www.nxp.com/careers", platform: 'workday', platformIdentifier: "nxp|wd3|careers" },
+  { name: "NXP Semiconductors", slug: 'nxp-semiconductors', careerUrl: "https://www.nxp.com/careers", platform: 'workday', platformIdentifier: "nxp|wd116|careers" },
   { name: "Fifth Third Bank", slug: 'fifth-third-bank', careerUrl: "https://www.53.com/careers", platform: 'workday', platformIdentifier: "fifththird|wd5|53careers" },
   { name: "Regions Bank", slug: 'regions-bank', careerUrl: "https://www.regions.com/about-regions/careers", platform: 'workday', platformIdentifier: "regions|wd5|Regions_Careers" },
   { name: "Huntington Bank", slug: 'huntington-bank', careerUrl: "https://www.huntington.com/careers", platform: 'workday', platformIdentifier: "huntington|wd12|HNBcareers" },
@@ -1407,7 +1412,7 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: "Dave", slug: 'dave', careerUrl: "https://dave.com/careers", platform: 'ashby', platformIdentifier: "dave" },
   { name: "Paxos", slug: 'paxos', careerUrl: "https://paxos.com/careers", platform: 'ashby', platformIdentifier: "paxos" },
   { name: "DailyPay", slug: 'dailypay', careerUrl: "https://www.dailypay.com/careers", platform: 'ashby', platformIdentifier: "dailypay" },
-  { name: "Cedar", slug: 'cedar', careerUrl: "https://www.cedar.com/careers", platform: 'ashby', platformIdentifier: "cedar" },
+  { name: "Cedar", slug: 'cedar', careerUrl: "https://www.cedar.com/careers/open-roles", platform: 'greenhouse', platformIdentifier: "careportalinc" },
   { name: "Nuna", slug: 'nuna', careerUrl: "https://www.nuna.com/careers", platform: 'ashby', platformIdentifier: "nuna" },
   { name: "Rad AI", slug: 'rad-ai', careerUrl: "https://www.radai.com/careers", platform: 'ashby', platformIdentifier: "radai" },
   { name: "Brightwheel", slug: 'brightwheel', careerUrl: "https://mybrightwheel.com/careers", platform: 'ashby', platformIdentifier: "brightwheel" },
@@ -1528,7 +1533,6 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: "Swiftly", slug: 'swiftly', careerUrl: "https://www.swiftly.com/careers", platform: 'lever', platformIdentifier: "SwiftlySystems" },
   { name: "Tala", slug: 'tala', careerUrl: "https://tala.co/careers", platform: 'lever', platformIdentifier: "tala" },
   { name: "TrueAccord", slug: 'trueaccord', careerUrl: "https://www.trueaccord.com/careers", platform: 'lever', platformIdentifier: "trueml" },
-  { name: "Xage Security", slug: 'xage-security', careerUrl: "https://xage.com/careers", platform: 'lever', platformIdentifier: "xage-security" },
   { name: "GRAIL", slug: 'grail', careerUrl: "https://grail.com/careers", platform: 'lever', platformIdentifier: "grailbio" },
   { name: "H1", slug: 'h1', careerUrl: "https://h1.co/careers", platform: 'lever', platformIdentifier: "h1" },
   { name: "LeanTaaS", slug: 'leantaas', careerUrl: "https://leantaas.com/careers", platform: 'lever', platformIdentifier: "leantaas" },
@@ -1630,10 +1634,10 @@ const PRECONFIGURED: CompanyConfig[] = [
 
   // ── Airlines (2026-11-29) ──────────────────────────────────────────────
   // Hosts read from each airline's own career page, then scraped: every board returned
-  // dated postings. Southwest is registered above. Not addable: Frontier and Sun Country
-  // (UKG/UltiPro), Mesa (ADP) have no scraper; Alaska/Hawaiian and Spirit are iCIMS sites
-  // the icims scrapers read 0 jobs from. The Ashby boards "frontier", "breeze" and "envoy"
-  // are other companies, not the airlines.
+  // dated postings. Southwest is registered above; Frontier and Sun Country (UKG) and Mesa
+  // (ADP) are in the auto-discovered blocks below. Not addable: Alaska/Hawaiian and Spirit,
+  // whose iCIMS portals are behind a bot check. The Ashby boards "frontier", "breeze" and
+  // "envoy" are other companies, not the airlines.
   { name: "Delta Air Lines", slug: 'delta-air-lines', careerUrl: "https://www.delta.com/us/en/careers/overview", platform: 'avature', platformIdentifier: "delta.avature.net|en_US/careers" },
   { name: "United Airlines", slug: 'united-airlines', careerUrl: "https://careers.united.com", platform: 'phenom', platformIdentifier: "careers.united.com" },
   { name: "American Airlines", slug: 'american-airlines', careerUrl: "https://jobs.aa.com", platform: 'successfactors', platformIdentifier: "jobs.aa.com" },
@@ -1643,6 +1647,188 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: "Envoy Air", slug: 'envoy-air', careerUrl: "https://www.envoyair.com/careers", platform: 'icims', platformIdentifier: "envoyair" },
   { name: "Allegiant Air", slug: 'allegiant-air', careerUrl: "https://www.allegiantair.com/careers", platform: 'lever', platformIdentifier: "allegiantair" },
   { name: "Piedmont Airlines", slug: 'piedmont-airlines', careerUrl: "https://piedmont-airlines.com/careers", platform: 'workday', platformIdentifier: "aaregional|wd503|search" },
+
+
+  // ── Auto-discovered (verified via ATS API) ─────────────────────────────
+  // ── Greenhouse ─────────────────────────────
+  { name: "Nebius", slug: 'nebius', careerUrl: "https://job-boards.greenhouse.io/nebius", platform: 'greenhouse', platformIdentifier: "nebius" },
+  { name: "Celonis", slug: 'celonis', careerUrl: "https://job-boards.greenhouse.io/celonis", platform: 'greenhouse', platformIdentifier: "celonis" },
+  { name: "Oddball", slug: 'oddball', careerUrl: "https://job-boards.greenhouse.io/oddball", platform: 'greenhouse', platformIdentifier: "oddball" },
+  { name: "Atoms", slug: 'atoms', careerUrl: "https://job-boards.greenhouse.io/atoms", platform: 'greenhouse', platformIdentifier: "atoms" },
+  { name: "Two Six Technologies", slug: 'two-six-technologies', careerUrl: "https://job-boards.greenhouse.io/twosixtechnologies", platform: 'greenhouse', platformIdentifier: "twosixtechnologies" },
+  { name: "Customer.io", slug: 'customer-io', careerUrl: "https://job-boards.greenhouse.io/customerio", platform: 'greenhouse', platformIdentifier: "customerio" },
+  { name: "CLEAR", slug: 'clear', careerUrl: "https://job-boards.greenhouse.io/clear", platform: 'greenhouse', platformIdentifier: "clear" },
+  { name: "Fleetio", slug: 'fleetio', careerUrl: "https://job-boards.greenhouse.io/fleetio", platform: 'greenhouse', platformIdentifier: "fleetio" },
+  { name: "Defense Unicorns", slug: 'defense-unicorns', careerUrl: "https://job-boards.greenhouse.io/defenseunicorns", platform: 'greenhouse', platformIdentifier: "defenseunicorns" },
+  { name: "Nearform", slug: 'nearform', careerUrl: "https://job-boards.greenhouse.io/nearform", platform: 'greenhouse', platformIdentifier: "nearform" },
+  { name: "Otter", slug: 'otter', careerUrl: "https://job-boards.greenhouse.io/otter", platform: 'greenhouse', platformIdentifier: "otter" },
+  { name: "Crunchyroll", slug: 'crunchyroll', careerUrl: "https://job-boards.greenhouse.io/crunchyroll", platform: 'greenhouse', platformIdentifier: "crunchyroll" },
+  { name: "The Trade Desk", slug: 'the-trade-desk', careerUrl: "https://job-boards.greenhouse.io/thetradedesk", platform: 'greenhouse', platformIdentifier: "thetradedesk" },
+  { name: "GRVTY", slug: 'grvty', careerUrl: "https://job-boards.greenhouse.io/grvty", platform: 'greenhouse', platformIdentifier: "grvty" },
+  { name: "Automox", slug: 'automox', careerUrl: "https://job-boards.greenhouse.io/automox", platform: 'greenhouse', platformIdentifier: "automox" },
+  { name: "Mozilla", slug: 'mozilla', careerUrl: "https://job-boards.greenhouse.io/mozilla", platform: 'greenhouse', platformIdentifier: "mozilla" },
+  { name: "FormativGroup", slug: 'formativgroup', careerUrl: "https://job-boards.greenhouse.io/formativgroup", platform: 'greenhouse', platformIdentifier: "formativgroup" },
+  { name: "Empower Pharmacy", slug: 'empower-pharmacy', careerUrl: "https://job-boards.greenhouse.io/empowerpharmacy", platform: 'greenhouse', platformIdentifier: "empowerpharmacy" },
+  { name: "RVO Health", slug: 'rvo-health', careerUrl: "https://job-boards.greenhouse.io/rvohealth", platform: 'greenhouse', platformIdentifier: "rvohealth" },
+  { name: "MKS2 Technologies", slug: 'mks2-technologies', careerUrl: "https://job-boards.greenhouse.io/mks2technologies", platform: 'greenhouse', platformIdentifier: "mks2technologies" },
+  { name: "dscout", slug: 'dscout', careerUrl: "https://job-boards.greenhouse.io/dscout", platform: 'greenhouse', platformIdentifier: "dscout" },
+  { name: "Mattermost", slug: 'mattermost', careerUrl: "https://job-boards.greenhouse.io/mattermost", platform: 'greenhouse', platformIdentifier: "mattermost" },
+  { name: "Geotab", slug: 'geotab', careerUrl: "https://job-boards.greenhouse.io/geotab", platform: 'greenhouse', platformIdentifier: "geotab" },
+  { name: "Onyx Odds", slug: 'onyx-odds', careerUrl: "https://job-boards.greenhouse.io/onyxodds", platform: 'greenhouse', platformIdentifier: "onyxodds" },
+  { name: "Doppel", slug: 'doppel', careerUrl: "https://job-boards.greenhouse.io/doppel", platform: 'greenhouse', platformIdentifier: "doppel" },
+  // ── Lever ──────────────────────────────────
+  { name: "Toptal", slug: 'toptal', careerUrl: "https://jobs.lever.co/toptal", platform: 'lever', platformIdentifier: "toptal" },
+  { name: "Agile Defense", slug: 'agile-defense', careerUrl: "https://jobs.lever.co/agile-defense", platform: 'lever', platformIdentifier: "agile-defense" },
+  { name: "Panopto", slug: 'panopto', careerUrl: "https://jobs.lever.co/panopto", platform: 'lever', platformIdentifier: "panopto" },
+  { name: "Bounteous", slug: 'bounteous', careerUrl: "https://jobs.lever.co/bounteous", platform: 'lever', platformIdentifier: "bounteous" },
+  { name: "CertiK", slug: 'certik', careerUrl: "https://jobs.lever.co/certik", platform: 'lever', platformIdentifier: "certik" },
+  // ── Ashby ──────────────────────────────────
+  { name: "TRM Labs", slug: 'trm-labs', careerUrl: "https://jobs.ashbyhq.com/trm-labs", platform: 'ashby', platformIdentifier: "trm-labs" },
+  { name: "Airwallex", slug: 'airwallex', careerUrl: "https://jobs.ashbyhq.com/airwallex", platform: 'ashby', platformIdentifier: "airwallex" },
+  { name: "TELUS Digital", slug: 'telus-digital', careerUrl: "https://jobs.ashbyhq.com/telus-digital", platform: 'ashby', platformIdentifier: "telus-digital" },
+  { name: "Plaud", slug: 'plaud', careerUrl: "https://jobs.ashbyhq.com/plaud", platform: 'ashby', platformIdentifier: "plaud" },
+  { name: "Ellipsis Health", slug: 'ellipsis-health', careerUrl: "https://jobs.ashbyhq.com/ellipsis-health", platform: 'ashby', platformIdentifier: "ellipsis-health" },
+  { name: "Twenty", slug: 'twenty', careerUrl: "https://jobs.ashbyhq.com/twenty", platform: 'ashby', platformIdentifier: "twenty" },
+  { name: "Swoop", slug: 'swoop', careerUrl: "https://jobs.ashbyhq.com/swoop", platform: 'ashby', platformIdentifier: "swoop" },
+  { name: "Hercules", slug: 'hercules', careerUrl: "https://jobs.ashbyhq.com/hercules", platform: 'ashby', platformIdentifier: "hercules" },
+  { name: "Quartermaster", slug: 'quartermaster', careerUrl: "https://jobs.ashbyhq.com/quartermaster", platform: 'ashby', platformIdentifier: "quartermaster" },
+  { name: "Cantina Labs", slug: 'cantina-labs', careerUrl: "https://jobs.ashbyhq.com/cantina", platform: 'ashby', platformIdentifier: "cantina" },
+  // ── SmartRecruiters ────────────────────────
+  // ── Workday ────────────────────────────────
+
+  // ── Large US employers (2026-11-29) ────────────────────────────────────
+  // Found from each company's own career page and scraped: all returned dated US jobs.
+  // Not added: RTX (= "Raytheon Technologies" above), Warner Bros. Discovery (= "HBO Max"
+  // above), Discover (now Capital One's board), Global Payments (Worldpay's board, nothing
+  // recent or US), Progressive / SAIC (0 jobs read), Otis (no US job in the newest 40).
+  // NetApp and Mayo Clinic are below, on their Eightfold boards (their older SuccessFactors /
+  // Radancy sites read 0 jobs or broken titles).
+  { name: "Pfizer", slug: 'pfizer', careerUrl: "https://www.pfizer.com/about/careers", platform: 'workday', platformIdentifier: "pfizer|wd1|PfizerCareers" },
+  { name: "Coca-Cola", slug: 'coca-cola', careerUrl: "https://careers.coca-colacompany.com", platform: 'workday', platformIdentifier: "coke|wd1|coca-cola-careers" },
+  { name: "Thermo Fisher Scientific", slug: 'thermo-fisher-scientific', careerUrl: "https://jobs.thermofisher.com", platform: 'phenom', platformIdentifier: "jobs.thermofisher.com" },
+  { name: "Danaher", slug: 'danaher', careerUrl: "https://jobs.danaher.com", platform: 'phenom', platformIdentifier: "jobs.danaher.com" },
+  { name: "UPS", slug: 'ups', careerUrl: "https://www.jobs-ups.com", platform: 'phenom', platformIdentifier: "www.jobs-ups.com" },
+  { name: "Activision Blizzard", slug: 'activision-blizzard', careerUrl: "https://careers.activisionblizzard.com", platform: 'phenom', platformIdentifier: "careers.activisionblizzard.com" },
+  { name: "Boston Scientific", slug: 'boston-scientific', careerUrl: "https://jobs.bostonscientific.com", platform: 'successfactors', platformIdentifier: "jobs.bostonscientific.com" },
+  { name: "Paramount", slug: 'paramount', careerUrl: "https://careers.paramount.com", platform: 'successfactors', platformIdentifier: "careers.paramount.com" },
+  { name: "ExxonMobil", slug: 'exxonmobil', careerUrl: "https://jobs.exxonmobil.com", platform: 'successfactors', platformIdentifier: "jobs.exxonmobil.com" },
+  { name: "NextEra Energy", slug: 'nextera-energy', careerUrl: "https://jobs.nexteraenergy.com", platform: 'successfactors', platformIdentifier: "jobs.nexteraenergy.com" },
+  { name: "Charter Communications", slug: 'charter-communications', careerUrl: "https://jobs.spectrum.com", platform: 'radancy', platformIdentifier: "jobs.spectrum.com" },
+  { name: "Synchrony", slug: 'synchrony', careerUrl: "https://www.synchronycareers.com", platform: 'radancy', platformIdentifier: "www.synchronycareers.com" },
+
+
+  // ── Auto-discovered (2026-11-29; verified against the live board) ─────
+  // ── eightfold ──
+  { name: "Lam Research", slug: 'lam-research', careerUrl: "https://careers.lamresearch.com", platform: 'eightfold', platformIdentifier: "careers.lamresearch.com|lamresearch.com" },
+  { name: "Eaton", slug: 'eaton', careerUrl: "https://www.eaton.com/us/en-us/company/careers.html", platform: 'eightfold', platformIdentifier: "eaton.eightfold.ai|eaton.com" },
+  { name: "NetApp", slug: 'netapp', careerUrl: "https://careers.netapp.com", platform: 'eightfold', platformIdentifier: "netapp.eightfold.ai|netapp.com" },
+  { name: "Mayo Clinic", slug: 'mayo-clinic', careerUrl: "https://jobs.mayoclinic.org", platform: 'eightfold', platformIdentifier: "app.eightfold.ai|mc.org" },
+  // ── oracle-orc ──
+  { name: "Marriott International", slug: 'marriott-international', careerUrl: "https://careers.marriott.com", platform: 'oracle-orc', platformIdentifier: "ejwl.fa.us2.oraclecloud.com|CX" },
+  { name: "Hilton", slug: 'hilton', careerUrl: "https://jobs.hilton.com", platform: 'oracle-orc', platformIdentifier: "efet.fa.us2.oraclecloud.com|CX_1" },
+  { name: "Kroger", slug: 'kroger', careerUrl: "https://www.krogerfamilycareers.com", platform: 'oracle-orc', platformIdentifier: "eluq.fa.us2.oraclecloud.com|CX_2001" },
+  { name: "Sherwin-Williams", slug: 'sherwin-williams', careerUrl: "https://careers.sherwin-williams.com", platform: 'oracle-orc', platformIdentifier: "ejhp.fa.us6.oraclecloud.com|CX_2" },
+  // ── radancy ──
+  { name: "Chevron", slug: 'chevron', careerUrl: "https://careers.chevron.com", platform: 'radancy', platformIdentifier: "careers.chevron.com" },
+  { name: "Ford Motor Company", slug: 'ford-motor-company', careerUrl: "https://corporate.ford.com/careers.html", platform: 'radancy', platformIdentifier: "www.careers.ford.com" },
+  // ── icims-jra ──
+  { name: "Booking Holdings", slug: 'booking-holdings', careerUrl: "https://jobs.booking.com", platform: 'icims-jra', platformIdentifier: "jobs.booking.com" },
+  { name: "Paychex", slug: 'paychex', careerUrl: "https://careers.paychex.com", platform: 'icims-jra', platformIdentifier: "careers.paychex.com" },
+  { name: "PepsiCo", slug: 'pepsico', careerUrl: "https://www.pepsicojobs.com", platform: 'icims-jra', platformIdentifier: "www.pepsicojobs.com" },
+
+
+  // ── Auto-discovered (2026-11-29; verified against the live board) ─────
+  // ── ukg ──
+  { name: "Sun Country Airlines", slug: 'sun-country-airlines', careerUrl: "https://recruiting2.ultipro.com/SUN1000SUNCO/JobBoard/5882c1c5-18e3-8740-5e61-37d8f7574d64/?q=&o=postedDateDesc", platform: 'ukg', platformIdentifier: "recruiting2.ultipro.com|SUN1000SUNCO|5882c1c5-18e3-8740-5e61-37d8f7574d64" },
+  { name: "Frontier Airlines", slug: 'frontier-airlines', careerUrl: "https://recruiting2.ultipro.com/FRO1003FTAIR/JobBoard/1efcf859-1b48-4a31-b014-ef62bdcab988/?q=&o=postedDateDesc", platform: 'ukg', platformIdentifier: "recruiting2.ultipro.com|FRO1003FTAIR|1efcf859-1b48-4a31-b014-ef62bdcab988" },
+  // ── jobvite ──
+  { name: "Nutanix", slug: 'nutanix', careerUrl: "https://jobs.jobvite.com/nutanix/jobs", platform: 'jobvite', platformIdentifier: "nutanix" },
+  { name: "Egnyte", slug: 'egnyte', careerUrl: "https://jobs.jobvite.com/egnyte/jobs", platform: 'jobvite', platformIdentifier: "egnyte" },
+  // ── bamboohr ──
+  { name: "Arctiq", slug: 'arctiq', careerUrl: "https://arctiq.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "arctiq" },
+  { name: "ProCircular", slug: 'procircular', careerUrl: "https://procircular.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "procircular" },
+  { name: "Prometheus Group", slug: 'prometheus-group', careerUrl: "https://prometheusgroup.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "prometheusgroup" },
+  { name: "Mujin", slug: 'mujin', careerUrl: "https://mujin.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "mujin" },
+  // ── adp ──
+  { name: "Mesa Airlines", slug: 'mesa-airlines', careerUrl: "https://myjobs.adp.com/mesaexternal/cx/job-listing", platform: 'adp', platformIdentifier: "mesaexternal" },
+
+
+  // ── Auto-discovered (2026-11-29; verified against the live board) ─────
+  // ── taleo ──
+  { name: "HDR", slug: 'hdr', careerUrl: "https://hdr.taleo.net/careersection/ex/jobsearch.ftl?lang=en", platform: 'taleo', platformIdentifier: "hdr.taleo.net|ex" },
+
+
+  // ── Auto-discovered (2026-11-29; verified against the live board) ─────
+  // ── jobvite ──
+  { name: "LegalZoom", slug: 'legalzoom', careerUrl: "https://jobs.jobvite.com/legalzoom/jobs", platform: 'jobvite', platformIdentifier: "legalzoom" },
+  { name: "Internet Brands", slug: 'internet-brands', careerUrl: "https://jobs.jobvite.com/internetbrands/jobs", platform: 'jobvite', platformIdentifier: "internetbrands" },
+  { name: "Wedgewood", slug: 'wedgewood', careerUrl: "https://jobs.jobvite.com/wedgewood/jobs", platform: 'jobvite', platformIdentifier: "wedgewood" },
+  { name: "Red Alpha", slug: 'red-alpha', careerUrl: "https://jobs.jobvite.com/redalpha/jobs", platform: 'jobvite', platformIdentifier: "redalpha" },
+  { name: "Brinks Home", slug: 'brinks-home', careerUrl: "https://jobs.jobvite.com/brinkshome/jobs", platform: 'jobvite', platformIdentifier: "brinkshome" },
+  { name: "Laserfiche", slug: 'laserfiche', careerUrl: "https://jobs.jobvite.com/laserfiche/jobs", platform: 'jobvite', platformIdentifier: "laserfiche" },
+  { name: "Blackboard", slug: 'blackboard', careerUrl: "https://jobs.jobvite.com/blackboard/jobs", platform: 'jobvite', platformIdentifier: "blackboard" },
+  { name: "ActioNet", slug: 'actionet', careerUrl: "https://jobs.jobvite.com/actionet/jobs", platform: 'jobvite', platformIdentifier: "actionet" },
+  { name: "Xcelerate Solutions", slug: 'xcelerate-solutions', careerUrl: "https://jobs.jobvite.com/xceleratesolutions/jobs", platform: 'jobvite', platformIdentifier: "xceleratesolutions" },
+  { name: "Varonis", slug: 'varonis', careerUrl: "https://jobs.jobvite.com/varonis/jobs", platform: 'jobvite', platformIdentifier: "varonis" },
+  { name: "EvergreenHealth", slug: 'evergreenhealth', careerUrl: "https://jobs.jobvite.com/evergreenhealth/jobs", platform: 'jobvite', platformIdentifier: "evergreenhealth" },
+  // ── bamboohr ──
+  { name: "PortX", slug: 'portx', careerUrl: "https://portx.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "portx" },
+  { name: "Pulsara", slug: 'pulsara', careerUrl: "https://pulsara.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "pulsara" },
+  { name: "Jorie AI", slug: 'jorie-ai', careerUrl: "https://jorieai.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "jorieai" },
+  { name: "Q-Free", slug: 'q-free', careerUrl: "https://qfree.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "qfree" },
+  { name: "LemonEdge", slug: 'lemonedge', careerUrl: "https://lemonedge.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "lemonedge" },
+  { name: "Strongbridge", slug: 'strongbridge', careerUrl: "https://strongbridge.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "strongbridge" },
+  { name: "Overwatch Imaging", slug: 'overwatch-imaging', careerUrl: "https://overwatchimaging.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "overwatchimaging" },
+  { name: "Benchmark Gensuite®", slug: 'benchmark-gensuite', careerUrl: "https://benchmarkgensuite.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "benchmarkgensuite" },
+  { name: "Knightscope", slug: 'knightscope', careerUrl: "https://knightscope.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "knightscope" },
+  { name: "ScalePad", slug: 'scalepad', careerUrl: "https://scalepad.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "scalepad" },
+  { name: "SUNAYU", slug: 'sunayu', careerUrl: "https://sunayu.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "sunayu" },
+  { name: "Solace", slug: 'solace', careerUrl: "https://solace.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "solace" },
+  { name: "BillingPlatform", slug: 'billingplatform', careerUrl: "https://billingplatform.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "billingplatform" },
+  { name: "Medallion Bank", slug: 'medallion-bank', careerUrl: "https://medallionbank.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "medallionbank" },
+  { name: "ELYON International", slug: 'elyon-international', careerUrl: "https://elyoninternational.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "elyoninternational" },
+  { name: "IntellectEU", slug: 'intellecteu', careerUrl: "https://intellecteu.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "intellecteu" },
+  { name: "EBQ", slug: 'ebq', careerUrl: "https://ebq.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "ebq" },
+  { name: "Uneekor", slug: 'uneekor', careerUrl: "https://uneekor.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "uneekor" },
+  { name: "Bluprintx", slug: 'bluprintx', careerUrl: "https://bluprintx.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "bluprintx" },
+  { name: "NiyamIT", slug: 'niyamit', careerUrl: "https://niyamit.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "niyamit" },
+  { name: "Bomb Party", slug: 'bomb-party', careerUrl: "https://bombparty.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "bombparty" },
+  { name: "Carlsmed", slug: 'carlsmed', careerUrl: "https://carlsmed.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "carlsmed" },
+  { name: "Birchmere Group", slug: 'birchmere-group', careerUrl: "https://birchmeregroup.bamboohr.com/careers", platform: 'bamboohr', platformIdentifier: "birchmeregroup" },
+
+
+  // ── Auto-discovered (2026-11-29; verified against the live board) ─────
+  // ── workday ──
+  { name: "Meijer", slug: 'meijer', careerUrl: "https://jobs.meijer.com", platform: 'workday', platformIdentifier: "meijer|wd5|Meijer_Stores_Hourly" },
+  { name: "Hy-Vee", slug: 'hy-vee', careerUrl: "https://www.hy-vee.com/careers", platform: 'workday', platformIdentifier: "hyvee|wd1|HyVeeCareers" },
+  { name: "Carter's", slug: 'carter-s', careerUrl: "https://www.carters.com/careers", platform: 'workday', platformIdentifier: "carters|wd1|CartersCareers" },
+  { name: "Avis Budget Group", slug: 'avis-budget-group', careerUrl: "https://www.avisbudgetgroup.jobs", platform: 'workday', platformIdentifier: "avisbudget|wd1|ABG_Careers" },
+  { name: "Wawa", slug: 'wawa', careerUrl: "https://www.wawa.com/careers", platform: 'workday', platformIdentifier: "wawa|wd1|careers" },
+  { name: "Conagra Brands", slug: 'conagra-brands', careerUrl: "https://careers.conagrabrands.com", platform: 'workday', platformIdentifier: "conagrabrands|wd1|Careers_US" },
+  // ── eightfold ──
+  { name: "Estee Lauder", slug: 'estee-lauder', careerUrl: "https://careers.elcompanies.com", platform: 'eightfold', platformIdentifier: "careers.elcompanies.com|elcompanies.com" },
+  // ── oracle-orc ──
+  { name: "Hormel Foods", slug: 'hormel-foods', careerUrl: "https://www.hormelfoods.com/careers", platform: 'oracle-orc', platformIdentifier: "ekkh.fa.us2.oraclecloud.com|CX_2002" },
+  { name: "Hertz", slug: 'hertz', careerUrl: "https://www.hertz.jobs", platform: 'oracle-orc', platformIdentifier: "fa-evlf-saasfaprod1.fa.ocs.oraclecloud.com|CX_1" },
+  // ── phenom ──
+  { name: "Texas Roadhouse", slug: 'texas-roadhouse', careerUrl: "https://careers.texasroadhouse.com", platform: 'phenom', platformIdentifier: "careers.becomearoadie.com" },
+  { name: "Panera Bread", slug: 'panera-bread', careerUrl: "https://jobs.panerabread.com", platform: 'phenom', platformIdentifier: "careers.panerabread.com" },
+  { name: "Conduent", slug: 'conduent', careerUrl: "https://careers.conduent.com", platform: 'phenom', platformIdentifier: "careers.conduent.com" },
+  { name: "Bose", slug: 'bose', careerUrl: "https://jobs.bose.com", platform: 'phenom', platformIdentifier: "careers.bose.com" },
+  // ── successfactors ──
+  { name: "Under Armour", slug: 'under-armour', careerUrl: "https://careers.underarmour.com", platform: 'successfactors', platformIdentifier: "careers.underarmour.com" },
+  { name: "Tractor Supply", slug: 'tractor-supply', careerUrl: "https://www.tractorsupply.careers", platform: 'successfactors', platformIdentifier: "www.tractorsupply.careers" },
+  { name: "The Hershey Company", slug: 'the-hershey-company', careerUrl: "https://careers.thehersheycompany.com", platform: 'successfactors', platformIdentifier: "careers.thehersheycompany.com" },
+  { name: "Colgate-Palmolive", slug: 'colgate-palmolive', careerUrl: "https://jobs.colgate.com", platform: 'successfactors', platformIdentifier: "jobs.colgate.com" },
+  { name: "Amtrak", slug: 'amtrak', careerUrl: "https://careers.amtrak.com", platform: 'successfactors', platformIdentifier: "careers.amtrak.com" },
+  // ── radancy ──
+  { name: "Chipotle", slug: 'chipotle', careerUrl: "https://jobs.chipotle.com", platform: 'radancy', platformIdentifier: "jobs.chipotle.com" },
+  // ── icims-jra ──
+  { name: "H-E-B", slug: 'h-e-b', careerUrl: "https://careers.heb.com", platform: 'icims-jra', platformIdentifier: "careers.heb.com" },
+  { name: "REI", slug: 'rei', careerUrl: "https://www.rei.jobs", platform: 'icims-jra', platformIdentifier: "www.rei.jobs" },
+  { name: "PetSmart", slug: 'petsmart', careerUrl: "https://careers.petsmart.com", platform: 'icims-jra', platformIdentifier: "careers.petsmart.com" },
+  // ── ukg ──
+  { name: "Culver's", slug: 'culver-s', careerUrl: "https://www.culvers.com/careers", platform: 'ukg', platformIdentifier: "recruiting2.ultipro.com|CUL1004CULFS|e532cf53-c07c-4c3b-ba54-03feb99aa4f3" },
 
   // Job-board sources (2026-07-17) — cross-company boards; each returns direct apply
   // links with the real hiring company as companyName. Batch scripts show these as
@@ -1710,6 +1896,18 @@ class CompanyRegistry {
         return new PhenomScraper(config);
       case 'successfactors':
         return new SuccessFactorsScraper(config);
+      case 'workable':
+        return new WorkableScraper(config);
+      case 'ukg':
+        return new UkgScraper(config);
+      case 'jobvite':
+        return new JobviteScraper(config);
+      case 'bamboohr':
+        return new BambooHrScraper(config);
+      case 'adp':
+        return new AdpScraper(config);
+      case 'taleo':
+        return new TaleoScraper(config);
       case 'avature':
         return new AvatureScraper(config);
       case 'radancy':

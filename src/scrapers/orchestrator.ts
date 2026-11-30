@@ -8,6 +8,14 @@ import { countUndated, jobWithinWindow } from '../utils/posted-date.js';
 
 const SCRAPE_TIMEOUT_MS = Number(process.env.SCRAPE_TIMEOUT_MS ?? 30000);
 
+/**
+ * Platforms whose host allows one request every several seconds across all companies, so
+ * their scrapers take turns in a queue (Jobvite's feed: one per ~12s). Waiting for a turn
+ * is not a hang: they get four times the usual budget (8 minutes at the default timeout,
+ * room for about 40 companies) instead of timing out behind each other.
+ */
+const QUEUED_PLATFORMS = new Set<string>(['jobvite']);
+
 // Max companies fetched from the network at once. A CONSTANT ceiling — the run time
 // scales linearly with company count, but concurrent sockets never explode as the
 // registry grows. Tune via SCRAPE_CONCURRENCY.
@@ -46,7 +54,7 @@ function fetchAndCache(config: CompanyConfig, cacheFilters: SearchFilters): Prom
     const scraper = companyRegistry.createScraper(config);
     const allJobs = await withTimeout(
       scraper.fetchJobs(cacheFilters),
-      SCRAPE_TIMEOUT_MS * 4,
+      SCRAPE_TIMEOUT_MS * (QUEUED_PLATFORMS.has(config.platform) ? 16 : 4),
       `scrape ${config.name}`,
     );
     cacheManager.saveCompanyScrape(config.slug, allJobs, cacheFilters.postedSince, variant);

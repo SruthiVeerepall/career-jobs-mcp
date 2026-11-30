@@ -2,7 +2,7 @@
 
 An MCP server (plus CLI scripts) that searches company career sites and job boards, matches
 jobs to a résumé, exports them to Excel and the "Job Quest Board" page, and auto-fills
-Greenhouse, Ashby, Lever, Workable, Workday and Eightfold applications. Follow these rules on every request without being reminded.
+Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling applications. Follow these rules on every request without being reminded.
 
 ## Working rules
 
@@ -206,7 +206,7 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   open in Excel is saved, closed and reopened over COM (`excel-session.mjs`, path passed via
   env, not `$args`).
 
-## Auto Apply (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold; board jobs leading to them)
+## Auto Apply (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR, Rippling; board and career-site jobs leading to them)
 
 - **Never submits.** It fills the form; the user reviews and presses Submit. Keep it that way.
 - **Platforms** are chosen in one place, `applyFormFor()` (`src/apply/platforms.ts`); the CLI, MCP tool,
@@ -373,8 +373,61 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
   used for `j.auto` in the export (4,011 such jobs in 14 days; open ones' forms load: Helsing,
   JFrog, Block, Carvana, Stripe, Toast). The listed `applyUrl` is unchanged (Applied ticks are
   keyed by it).
+- **Forms with no stable field names** (Jobvite, BambooHR, Rippling) share
+  `src/apply/label-form.ts`: `textAnswer(label)` / `choiceAnswer(label, options)` answer a
+  question known only by its label (contact fields, city, state, country, LinkedIn / GitHub /
+  website, current company, saved `answers[]`, the standard answers). A contact rule needs a
+  label of ≤ 45 characters; ZIP, street address, pay, start date, referrals and free-text
+  questions get nothing. A new label-matched platform should use it instead of its own rules.
+- **Jobvite** (`src/apply/jobvite.ts`): open `jobs.jobvite.com/<company>/job/<id>/apply`
+  (`jobviteFormUrl()`). No account. The page may start on "Data Consent": a
+  `#jv-country-select` residence list. `openJobviteForm()` picks the one choice covering the US
+  (`residenceChoice()`: the only choice, or the single one naming US / United States; two = the
+  candidate's) with a `change` event, which shows the form on some boards (Egnyte, Varonis). On
+  others a privacy notice with Submit / I Accept / I Decline follows (Nutanix, LegalZoom): never
+  pressed, the filler waits up to 5 minutes for the form. "Shown" means visible, not present.
+  AngularJS form: each question is a `.jv-form-field` with a `.jv-form-field-label`
+  (`.jv-required-label` = required), random names (`input-yiYcYfwa`), native `<select>`s.
+  Résumé: `#file-input-0` (uploaded = an item in `#attachResume .jv-file-list`); the second file
+  input is the cover letter. Live check (2026-11-30, headless, values read back): Egnyte 6
+  filled, Varonis 7, résumé attached on both.
+- **BambooHR** (`src/apply/bamboohr.ts`): `<company>.bamboohr.com/careers/<id>`
+  (`bambooFormUrl()`); `openBambooForm()` presses "Apply for This Job", which shows
+  `#job-application-form`. The job page **loads twice** (it navigates to itself about a second
+  after the first load); a second load landing after the press wiped the form (0 fields filled,
+  or "detached Frame"), so the form must still be there 1.5s later. Questions are `[data-fabric-component$="InputWrapper"]` + `<label>`.
+  Dropdowns are a `button[aria-haspopup=listbox]` over a hidden `<select>` that **never holds
+  the choice**: read the button ("–Select–" = empty), open it, click the `[role=option]`.
+  **Country before State** (choosing a country empties State; Country is pre-set from the
+  visitor's location and is not re-picked when it already matches). `nickname_…` ("Please leave
+  this field blank", `aria-hidden`) is a honeypot: never touched. Résumé = the first file input
+  (`resumeFileId` gets a value). reCAPTCHA is the candidate's. Live check (2026-11-30): Solace,
+  ScalePad, Carlsmed, Arctiq: 9 fields each, State and résumé confirmed on the page.
+- **Rippling** (`src/apply/rippling.ts`): `ats.rippling.com/<board>/jobs/<uuid>`
+  (`ripplingFormUrl()`); `openRipplingForm()` presses "Apply now". Field names change on every
+  load, so a question is a `span[id$="-label"]` plus the control whose `aria-labelledby` names
+  it; the employer's own questions (`[data-testid^="customQuestions."]`) have no label element,
+  their text is the paragraph before the field. Lists are `[role=combobox]` (a `<div>`, or a
+  searchable `<input>`) with `[role=option]` while open; Location is a type-ahead
+  (`locationResult()`: the result in the résumé's state). The phone's country code and radio
+  groups (SMS consent) are left. Indexes are re-read before each question, because a question
+  can appear after an answer. Live check (2026-11-30): 23andMe 12 filled (incl. the sponsorship
+  question), Root 11.
+- **Career sites that send Apply elsewhere** (`src/apply/career-site.ts`): a Radancy site
+  (`platform: 'radancy'`, e.g. `jobs.comcast.com/job/<city>/<title>/<n>/<n>`) only lists jobs;
+  its page has one `<a class="job-apply" href>` to the real application. `careerSiteFormUrl()`
+  reads that with one plain GET and keeps it only when `applyFormFor()` accepts it; cached per
+  job URL in `employer_links`. The export sets `j.auto` from it (`matchCareerSiteJobs()`), and
+  `autoApply()` accepts such a page from the CLI / MCP tool; with no fillable form it returns
+  `notFilled` + `nothingOpened`. **Only registered career hosts are read, and a jobquest://
+  link never carries a career-site URL** (it gets the resolved form). Live (2026-11-30):
+  Comcast, Synchrony, Chevron → Workday; Schwab, Charter → iCIMS, Moody's → SuccessFactors,
+  Ford → Oracle, Disney → Phenom, Chipotle → a chatbot (none filled); UnitedHealth's link is
+  drawn by script and is not read.
 - **Not supported:** SmartRecruiters' apply page (`oneclick-ui`) answers automated browsers with
-  a DataDome 403 + captcha; do not try to get around it.
+  a DataDome 403 + captcha; do not try to get around it. SuccessFactors, iCIMS, Oracle, Taleo,
+  UKG, ADP and Avature applications need an account and several steps (each a Workday-sized
+  filler); not built.
 - "Are you authorized to work … **without** sponsorship?" is its own key
   (`authorizedWithoutSponsorship`, Yes only when workAuthorized=yes AND sponsorship=no). Read as a
   sponsorship question it was answered No. Use `savedAnswer(key, std)`, not `std[key]`.
@@ -397,7 +450,7 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
     to 3 times (some appear after earlier answers); a checkbox group is one `needsYou` entry.
 - Two routes, one filler: the `autoApplyJob` MCP tool (desktop app; not read-only, so the app
   asks first) and `jobquest://apply?url=…` links (Excel, local page, browser). **A link carries
-  only the job URL** (`acceptsAutoApply()`: Greenhouse/Ashby/Lever/Workable/Workday/Eightfold forms and
+  only the job URL** (`acceptsAutoApply()`: Greenhouse/Ashby/Lever/Workable/Workday/Eightfold/Jobvite/BambooHR/Rippling forms and
   `boardJobFor()` board pages only); `refresh` links accept only 1/3/7/30. Any website can
   fire these links, so never let one name a path or file.
 - Visible Chrome: `getVisibleBrowser()`, profile `data/apply-chrome-profile/` (falls back to a

@@ -1,5 +1,5 @@
 /**
- * auto-apply.mjs: fill a Greenhouse, Ashby, Lever, Workable, Workday or Eightfold job application from your résumé in a visible Chrome.
+ * auto-apply.mjs: fill a Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR or Rippling job application from your résumé in a visible Chrome.
  * A job board page (LinkedIn, BuiltIn, SimplyHired…) works too: it is looked up on the employer's own job site (no board sign-in).
  *
  *   node auto-apply.mjs --resume <path> <job url>
@@ -132,7 +132,8 @@ async function run() {
   });
   if (r.via?.outcome === 'matched') console.log(`\nFound this ${r.via.board} job on the employer's own site: ${r.via.employerUrl}`);
   else if (r.via?.employerUrl) console.log(`\n${r.via.board}: the Apply button led to ${r.via.employerUrl}`);
-  if (r.via?.outcome === 'no-match') {
+  if (r.careerSite) console.log(`\n${r.careerSite.company}'s career site sends this application to: ${r.careerSite.formUrl}`);
+  if (r.nothingOpened) {
     // Nothing was opened: say why and keep the window up long enough to read it.
     console.log(`\n${r.notFilled}`);
     await holdWindow();

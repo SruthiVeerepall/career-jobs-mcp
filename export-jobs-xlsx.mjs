@@ -47,6 +47,7 @@ import { searchJobsForResume } from './dist/resume/search.js';
 import { autoApplyLink, refreshLink } from './dist/apply/protocol.js';
 import { applyFormFor } from './dist/apply/platforms.js';
 import { boardJobFor, followsWithoutAccount } from './dist/apply/board-link.js';
+import { careerSiteJobFor, matchCareerSiteJobs } from './dist/apply/career-site.js';
 import { greenhouseJobFor, matchBoardJobs } from './dist/apply/employer-match.js';
 import { closeInExcel, isLocked, openInExcel, readAppliedUrls } from './excel-session.mjs';
 import { saveOutputs } from './job-quest-outputs.mjs';
@@ -305,11 +306,15 @@ async function run() {
   // opens that form directly. The boards show the employer's link only to signed-in members.
   const boardJobs = jobs.filter((j) => j.url && !applyFormFor(j.url) && boardJobFor(j.url));
   const employerOf = boardJobs.length ? (console.log(`\nLooking up ${boardJobs.length} job board listings on the employers' own job sites…`), await matchBoardJobs(boardJobs)) : new Map();
+  // Career sites that only list jobs (Comcast, Chevron…): where each job's Apply link leads.
+  const siteJobs = jobs.filter((j) => j.url && !applyFormFor(j.url) && careerSiteJobFor(j.url)).map((j) => j.url);
+  const formOf = siteJobs.length ? (console.log(`\nReading the Apply link of ${siteJobs.length} career-site jobs…`), await matchCareerSiteJobs(siteJobs)) : new Map();
+  if (siteJobs.length) console.log(`  ${formOf.size} of ${siteJobs.length} lead to a form auto apply fills`);
   for (const j of jobs) {
     const board = j.url ? boardJobFor(j.url) : null;
     // A Greenhouse company's own careers-page link (…?gh_jid=N) -> its Greenhouse job.
     j.auto = !j.url ? '' : applyFormFor(j.url) ? j.url : greenhouseJobFor(j.url, j.company)
-      ?? employerOf.get(j.url) ?? (board && followsWithoutAccount(board.board) ? j.url : '');
+      ?? employerOf.get(j.url) ?? formOf.get(j.url) ?? (board && followsWithoutAccount(board.board) ? j.url : '');
   }
   if (boardJobs.length) console.log(`  ${employerOf.size} of ${boardJobs.length} found on the employer's site (⚡ Auto apply goes there)`);
 
@@ -365,7 +370,7 @@ async function run() {
     { header: 'JD Match %', key: 'jdMatch', width: 11 },
     { header: 'Platform', key: 'platform', width: 15 },
     { header: 'Apply', key: 'apply', width: 12 },
-    // Auto-apply jobs (Greenhouse, Ashby, Lever, Workable, Workday, and board jobs leading to one): a jobquest:// link that fills the form in Chrome from the résumé
+    // Auto-apply jobs (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR, Rippling, and board or career-site jobs leading to one): a jobquest:// link that fills the form in Chrome from the résumé
     // (needs a one-time `node install-auto-apply.mjs --resume <path>`). Never submits.
     { header: 'Auto Apply', key: 'auto', width: 13 },
     { header: 'Apply URL', key: 'url', width: 60 },
@@ -491,7 +496,7 @@ async function run() {
     console.log(`  JD match: ${jd70} strong (≥70%), ${jd40} partial (40–69%) — best fit first within each group`);
   }
   console.log(`  ${fromCompanies} from company career sites (listed first), ${jobs.length - fromCompanies} from job boards`);
-  if (autoCount) console.log(`  ${autoCount} jobs have an "Auto apply" link (Greenhouse/Ashby/Lever/Workable/Workday/Eightfold forms, and job board pages whose Apply button leads to one)`
+  if (autoCount) console.log(`  ${autoCount} jobs have an "Auto apply" link (Greenhouse/Ashby/Lever/Workable/Workday/Eightfold/Jobvite/BambooHR/Rippling forms, and job board or career-site pages whose Apply button leads to one)`
     + ` (one-time setup: node install-auto-apply.mjs --resume <path>)`);
   console.log(`  Tick the "Applied?" checkbox to mark a job done; the row greys out and row ${totalRowNum} counts your applications.`);
 

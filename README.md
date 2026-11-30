@@ -33,7 +33,7 @@ Use it from Claude (as an [MCP](https://modelcontextprotocol.io/) server) or fro
 - **Scores each job with a JD Match %.** See [How JD Match works](#how-jd-match-works).
 - **Exports** to an Excel sheet and the Job Quest Board, with Applied? ticks, a daily goal and a
   streak.
-- **Auto-fills applications** on Greenhouse, Ashby, Lever, Workable, Workday and Eightfold.
+- **Auto-fills applications** on Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling.
 
 ## Install
 
@@ -192,7 +192,11 @@ folder or reinstall Node.
 | Lever | `jobs.lever.co/<company>/<job id>` | |
 | Workable | `jobs.workable.com/view/<id>` or `apply.workable.com/<company>/j/<code>` | The optional "+ Add" Education / Experience sections are left alone |
 | Workday | `<company>.wd<N>.myworkdayjobs.com/…/job/…/<title>_<req id>` | You sign in; filled step by step (below) |
-| Eightfold | `<company>.eightfold.ai/careers/job/<id>`, `explore.jobs.netflix.net`, `careers.qualcomm.com`, `apply.careers.microsoft.com` | Microsoft and Qualcomm ask you to sign in first (below) |
+| Eightfold | `<company>.eightfold.ai/careers/job/<id>`, `explore.jobs.netflix.net`, `careers.qualcomm.com`, `apply.careers.microsoft.com`, `careers.lamresearch.com`, `careers.elcompanies.com` | Microsoft and Qualcomm ask you to sign in first (below) |
+| Jobvite | `jobs.jobvite.com/<company>/job/<id>` | Some companies show a privacy notice first: you press Accept, then the form fills |
+| BambooHR | `<company>.bamboohr.com/careers/<id>` | Street address, ZIP, desired pay and start date are left for you |
+| Rippling | `ats.rippling.com/<board>/jobs/<job id>` | |
+| Company career sites | `jobs.comcast.com/job/…`, `careers.chevron.com/job/…` (Radancy sites in the registry) | Only when the site's Apply button leads to one of the forms above (Comcast, Synchrony, Chevron → Workday) |
 
 **Workday.** Each company has its own Workday account, so the application opens on *Create
 Account / Sign In* and waits while you sign in. Then each step (My Information, My Experience,
@@ -208,6 +212,17 @@ Application Questions, Voluntary Disclosures, Self Identify) is filled as it ope
 **Eightfold** (Lockheed Martin, Netflix, Microsoft, Qualcomm). The whole form is filled in one
 go. Lockheed Martin and Netflix need no account. Microsoft and Qualcomm ask you to sign in on
 their careers site: the window waits, and the form fills itself once it opens.
+
+**Jobvite, BambooHR, Rippling.** No account. These forms name their fields differently for
+every company, so each question is answered by its label: contact details, city and state,
+LinkedIn, current company, and your saved answers. A question that is not clearly one of those
+(ZIP code, salary, "tell us about…") is left and listed for you.
+
+**Company career sites.** Some employers' job sites only list jobs and send **Apply** to
+another system. For the Radancy sites in the registry, the export reads each listed job's
+Apply link; when it leads to a supported form the job gets ⚡ Auto apply and that form is
+opened. Sites that lead to iCIMS, SuccessFactors or Oracle (Schwab, Moody's, Ford) show only
+**Apply ↗**.
 
 ### Jobs from job boards
 
@@ -270,7 +285,7 @@ Engineer roles at Stripe and Netflix"*.
 |---|---|
 | `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `format`) |
 | `parseResume` | Show what was read from a résumé, without searching |
-| `autoApplyJob` | Fill a Greenhouse, Ashby, Lever, Workable, Workday or Eightfold application in Chrome (`applyUrl`, `resumePath`); never submits. A board job page is first looked up on the employer's own job site (`via`; `notFilled` says why when there is no match). Workday: returns `waitingForSignIn` / `followsSteps` and fills each step as it opens |
+| `autoApplyJob` | Fill a Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR or Rippling application in Chrome (`applyUrl`, `resumePath`); never submits. A board job page is first looked up on the employer's own job site (`via`; `notFilled` says why when there is no match). Workday: returns `waitingForSignIn` / `followsSteps` and fills each step as it opens |
 | `refreshJobQuest` | Rerun the daily export for 1, 3, 7 or 30 days and update every output |
 | `searchCompanyJobs` | Search one company (`companyName`, `jobTitle`, `postedSince`…) |
 | `searchMultipleCompanies` | Search a list of companies at once |
@@ -324,7 +339,7 @@ src/
   server.ts, index.ts     MCP server and its tools (src/tools/)
   scrapers/               company registry, orchestrator, one scraper per platform/board
   resume/                 résumé → profile, title matching, JD match, applicant data
-  apply/                  Greenhouse, Ashby, Lever, Workable, Workday and Eightfold auto-fill, board job → employer posting (employer-match.ts, board-link.ts), saved answers, jobquest:// links
+  apply/                  Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling auto-fill, answers by label (label-form.ts), board job → employer posting (employer-match.ts, board-link.ts), career-site job → its real form (career-site.ts), saved answers, jobquest:// links
   utils/                  filters, dates, clearance screen, browser, cache helpers
 templates/job-quest.html  the Job Quest Board page
 find-jobs-for-resume.mjs  résumé search (CLI)
@@ -353,7 +368,7 @@ npm run dev     # recompile on save
   or a week for more company jobs.
 - Jobs with no posting date are left out on purpose.
 - JD Match does not compare the years of experience a job asks for with yours.
-- Auto apply covers Greenhouse, Ashby, Lever, Workable, Workday and Eightfold only.
+- Auto apply covers Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling only (plus career-site jobs whose Apply link leads to one of them). SuccessFactors, iCIMS, Oracle, Taleo, UKG, ADP and Avature applications need an account and several steps, and are not filled.
   SmartRecruiters blocks automated browsers with a bot check, so it isn't supported.
 - Board jobs get Auto apply only when the same job is found on the employer's own board (about
   1 in 5 in a check). Easy Apply is never automated.

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { autoApply } from '../apply/auto-apply.js';
 
 export const autoApplyJobSchema = {
-  applyUrl: z.string().describe('The job\'s apply URL. Greenhouse (job-boards.greenhouse.io/<board>/jobs/<id>), Ashby (jobs.ashbyhq.com/<org>/<job id>), Lever (jobs.lever.co/<company>/<posting id>), Workable (jobs.workable.com/view/<id> or apply.workable.com/<company>/j/<code>), Workday (<company>.wd<N>.myworkdayjobs.com/…/job/…_<req id>) or Eightfold (<company>.eightfold.ai/careers/job/<id>, explore.jobs.netflix.net, careers.qualcomm.com, apply.careers.microsoft.com). Also a job board page (linkedin.com/jobs/view/<id>, builtin.com/job/…, simplyhired.com/job/…, himalayas.app, weworkremotely.com, jobicy.com, remoteok.com, remotive.com): it is looked up on the employer\'s own job site'),
+  applyUrl: z.string().describe('The job\'s apply URL. Greenhouse (job-boards.greenhouse.io/<board>/jobs/<id>), Ashby (jobs.ashbyhq.com/<org>/<job id>), Lever (jobs.lever.co/<company>/<posting id>), Workable (jobs.workable.com/view/<id> or apply.workable.com/<company>/j/<code>), Workday (<company>.wd<N>.myworkdayjobs.com/…/job/…_<req id>) or Eightfold (<company>.eightfold.ai/careers/job/<id>, explore.jobs.netflix.net, careers.qualcomm.com, apply.careers.microsoft.com), Jobvite (jobs.jobvite.com/<company>/job/<id>), BambooHR (<company>.bamboohr.com/careers/<id>) or Rippling (ats.rippling.com/<board>/jobs/<job id>). Also a job board page (linkedin.com/jobs/view/<id>, builtin.com/job/…, simplyhired.com/job/…, himalayas.app, weworkremotely.com, jobicy.com, remoteok.com, remotive.com): it is looked up on the employer\'s own job site'),
   resumePath: z.string().describe('Absolute path to the résumé (.pdf/.docx). Its data fills the form and the file itself is uploaded.'),
 };
 
@@ -12,12 +12,14 @@ export type AutoApplyJobArgs = { applyUrl: string; resumePath: string };
 export async function autoApplyJob(args: AutoApplyJobArgs) {
   const r = await autoApply(args);
   const via = r.via?.outcome === 'matched' ? `Found this ${r.via.board} job on the employer's own site (${r.via.employerUrl}). `
-    : r.via?.employerUrl ? `Followed ${r.via.board}'s Apply button to ${r.via.employerUrl}. ` : '';
+    : r.via?.employerUrl ? `Followed ${r.via.board}'s Apply button to ${r.via.employerUrl}. `
+    : r.careerSite ? `${r.careerSite.company}'s career site sends this application to ${r.careerSite.formUrl}. ` : '';
   return {
     submitted: r.submitted,
     platform: r.platform,
     formUrl: r.formUrl,
     via: r.via ?? null,
+    careerSite: r.careerSite ?? null,
     notFilled: r.notFilled ?? null,
     resumeUploaded: r.resumeUploaded,
     filledCount: r.filled.length,

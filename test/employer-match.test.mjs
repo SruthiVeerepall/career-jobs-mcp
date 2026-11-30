@@ -85,7 +85,7 @@ test("the board page sends Auto apply to the export's employer link, and hides i
   const grab = (name) => html.match(new RegExp(`var ${name} = (\\/.+\\/i);`))[1];
   const fns = html.match(/function isForm[\s\S]*?function isGh\(j\)\{[^\n]*\}/)[0];
   const { autoUrl, isGh } = new Function(
-    ['GH_JOB', 'ASHBY_JOB', 'LEVER_JOB', 'WORKABLE_JOB', 'WORKDAY_JOB', 'EIGHTFOLD_JOB', 'BOARD_JOB'].map((n) => `var ${n} = ${grab(n)};`).join('\n')
+    ['GH_JOB', 'ASHBY_JOB', 'LEVER_JOB', 'WORKABLE_JOB', 'WORKDAY_JOB', 'EIGHTFOLD_JOB', 'JOBVITE_JOB', 'BAMBOO_JOB', 'RIPPLING_JOB', 'BOARD_JOB'].map((n) => `var ${n} = ${grab(n)};`).join('\n')
     + fns + '\nreturn { autoUrl, isGh };')();
   const li = 'https://www.linkedin.com/jobs/view/4493100463/';
   assert.equal(autoUrl({ url: li, auto: GH(7) }), GH(7), 'matched: straight to the employer form');

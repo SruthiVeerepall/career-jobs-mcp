@@ -20,7 +20,7 @@ import { chooseDerived, chooseOption, classifyDerived, classifyQuestion, derived
 //   - Consent boxes ("I agree", "Save my answers"), signatures and clearance questions are left.
 
 /** Sites whose Eightfold application auto apply opens. Exact hosts: a jobquest:// link can carry one. */
-const EIGHTFOLD_HOST = /^(?:[a-z0-9-]+\.eightfold\.ai|explore\.jobs\.netflix\.net|careers\.qualcomm\.com|apply\.careers\.microsoft\.com)$/i;
+const EIGHTFOLD_HOST = /^(?:[a-z0-9-]+\.eightfold\.ai|explore\.jobs\.netflix\.net|careers\.qualcomm\.com|apply\.careers\.microsoft\.com|careers\.lamresearch\.com|careers\.elcompanies\.com)$/i;
 
 /** An Eightfold job (…/careers/job/<id> or …/careers/apply?pid=<id>) -> its application form, or null. */
 export function eightfoldFormUrl(applyUrl: string): string | null {

@@ -5,7 +5,7 @@
  *   node jobquest-link.mjs "jobquest://apply?url=<greenhouse job>"   # fill the form, never submit
  *   node jobquest-link.mjs "jobquest://refresh?days=7"               # update every Job Quest output
  *
- * The link is validated by parseJobQuestLink(): apply accepts only URLs acceptsAutoApply() supports (Greenhouse, Ashby, Lever, Workable, Workday forms, and LinkedIn/BuiltIn/… job board pages), refresh only
+ * The link is validated by parseJobQuestLink(): apply accepts only URLs acceptsAutoApply() supports (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR, Rippling forms, and LinkedIn/BuiltIn/… job board pages), refresh only
  * 1/3/7/30 days. Nothing else a link says is used.
  */
 import path from 'node:path';

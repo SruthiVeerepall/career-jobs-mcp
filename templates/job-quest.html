@@ -439,8 +439,8 @@ function card(j){
     + '</div>' + autoNote(j) + '</div>'
     + '<div class="side">' + jdMeter(j) + autoBtn(j, "ar-") + (url ? '<a class="go" href="' + esc(url) + '" target="_blank" rel="noopener">Apply ↗</a>' : '') + '</div></article>';
 }
-/* Auto apply: Greenhouse, Ashby, Lever, Workable and Workday forms (Workday: the user signs in,
-   then each step fills as it opens). Two routes to the same filler:
+/* Auto apply: Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and
+   Rippling forms (Workday: the user signs in, then each step fills as it opens). Two routes to the same filler:
    - in the Claude desktop app, the career-jobs MCP tool (reports back what it filled);
    - anywhere else (a local file, any browser), a jobquest:// link that Windows hands to
      auto-apply.mjs. One-time setup on the PC: node install-auto-apply.mjs --resume <path>. */
@@ -451,10 +451,13 @@ var ASHBY_JOB = /^https:\/\/jobs(?:\.eu)?\.ashbyhq\.com\/[^\/?#]+\/[0-9a-f]{8}-[
 var LEVER_JOB = /^https:\/\/jobs(?:\.eu)?\.lever\.co\/[^\/?#]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 var WORKABLE_JOB = /^https:\/\/(?:jobs\.workable\.com\/view\/[A-Za-z0-9-]{8,40}|apply\.workable\.com\/[^\/?#]+\/j\/[A-Za-z0-9]{6,16}|[a-z0-9-]+\.workable\.com\/j\/[A-Za-z0-9]{6,16})(?:[\/?#]|$)/i;
 var WORKDAY_JOB = /^https:\/\/[a-z0-9][a-z0-9-]*\.wd\d{1,3}\.myworkdayjobs\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?[^\/?#]+\/(?:job|details)\/(?:[^\/?#]+\/){0,2}[^\/?#]*_[A-Za-z0-9-]+(?:\/apply[^?#]*)?(?:[?#]|\/?$)/i;
-var EIGHTFOLD_JOB = /^https:\/\/(?:[a-z0-9-]+\.eightfold\.ai|explore\.jobs\.netflix\.net|careers\.qualcomm\.com|apply\.careers\.microsoft\.com)\/careers\/(?:job\/\d{6,20}\/?(?:[?#]|$)|apply\/?\?(?:[^#]*&)?pid=\d{6,20}(?:[&#]|$))/i;
+var EIGHTFOLD_JOB = /^https:\/\/(?:[a-z0-9-]+\.eightfold\.ai|explore\.jobs\.netflix\.net|careers\.qualcomm\.com|apply\.careers\.microsoft\.com|careers\.lamresearch\.com|careers\.elcompanies\.com)\/careers\/(?:job\/\d{6,20}\/?(?:[?#]|$)|apply\/?\?(?:[^#]*&)?pid=\d{6,20}(?:[&#]|$))/i;
+var JOBVITE_JOB = /^https:\/\/jobs\.jobvite\.com\/(?:careers\/)?(?!(?:careers|job|jobs|search|api|static|support)\/)[A-Za-z0-9_-]+\/job\/[A-Za-z0-9]{6,12}(?:\/apply)?\/?(?:[?#]|$)/i;
+var BAMBOO_JOB = /^https:\/\/(?!(?:www|app|api|resources|images|static|cdn|documentation|partners|help|marketplace)\.)[a-z0-9][a-z0-9-]*\.bamboohr\.com\/(?:(?:careers|jobs)\/\d{1,9}\/?(?:[?#]|$)|jobs\/view\.php\?(?:[^#]*&)?id=\d{1,9}(?:[&#]|$))/i;
+var RIPPLING_JOB = /^https:\/\/ats\.rippling\.com\/(?:[a-z]{2}-[a-z]{2}\/)?[A-Za-z0-9_-]+\/jobs\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[\/?#]|$)/i;
 // Job board pages whose Apply button auto apply follows to the employer's form (boardJobFor()).
 var BOARD_JOB = /^https:\/\/(?:(?:www\.|[a-z]{2}\.)?linkedin\.com\/jobs\/view\/(?:[^\/?#]*-)?\d{6,}|(?:www\.)?builtin\.com\/job\/[^\/?#]+\/\d+|www\.simplyhired\.com\/job\/[A-Za-z0-9_-]{10,}|himalayas\.app\/companies\/[^\/?#]+\/jobs\/[^\/?#]+|weworkremotely\.com\/remote-jobs\/[^\/?#]+|jobicy\.com\/jobs\/\d+[^\/?#]*|remoteok\.com\/remote-jobs\/[^\/?#]+|remotive\.com\/remote-jobs\/[^\/?#]+\/[^\/?#]+)(?:[\/?#]|$)/i;
-function isForm(u){ return GH_JOB.test(u) || ASHBY_JOB.test(u) || LEVER_JOB.test(u) || WORKABLE_JOB.test(u) || WORKDAY_JOB.test(u) || EIGHTFOLD_JOB.test(u); }  // a form auto apply fills (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold)
+function isForm(u){ return GH_JOB.test(u) || ASHBY_JOB.test(u) || LEVER_JOB.test(u) || WORKABLE_JOB.test(u) || WORKDAY_JOB.test(u) || EIGHTFOLD_JOB.test(u) || JOBVITE_JOB.test(u) || BAMBOO_JOB.test(u) || RIPPLING_JOB.test(u); }  // a form auto apply fills (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR, Rippling)
 // Where Auto apply goes. The export sets j.auto: the form, a board job's posting found on the
 // employer's own site, or "" (none found; the board shows the employer link only after sign-in).
 // Jobs from an instant search carry no j.auto: a board job is then looked up when clicked.

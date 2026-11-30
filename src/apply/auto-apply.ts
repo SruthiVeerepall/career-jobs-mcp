@@ -4,8 +4,11 @@ import { buildApplicant, type Applicant } from '../resume/applicant.js';
 import { getVisibleBrowser } from '../utils/browser.js';
 import { loadApplyProfile } from './apply-profile.js';
 import { fillAshby } from './ashby.js';
+import { BAMBOO_READY, fillBamboo, openBambooForm } from './bamboohr.js';
+import { RIPPLING_READY, fillRippling, openRipplingForm } from './rippling.js';
 import type { FillReport } from './common.js';
 import { fillGreenhouse } from './greenhouse.js';
+import { JOBVITE_READY, fillJobvite, openJobviteForm } from './jobvite.js';
 import { fillLever } from './lever.js';
 import { fillWorkable, openWorkableForm } from './workable.js';
 import { fillWorkdayStep, followWorkday, openWorkdayForm, saveWorkdayReport, saveWorkdaySnapshot, workdayState, type WorkdayStepReport } from './workday.js';
@@ -15,6 +18,7 @@ import { applyFormFor, SUPPORTED_PLATFORMS, type ApplyPlatform } from './platfor
 import { setupHint } from './standard-answers.js';
 import { BOARD_NAMES, boardJobFor, boardMessage, followBoardApply, followsWithoutAccount, type BoardOutcome, type JobBoard } from './board-link.js';
 import { employerUrlFor } from './employer-match.js';
+import { careerSiteFormUrl, careerSiteJobFor } from './career-site.js';
 import { EIGHTFOLD_READY, eightfoldWantsSignIn, fillEightfold, waitForEightfoldForm } from './eightfold.js';
 
 export interface AutoApplyOptions {
@@ -34,6 +38,10 @@ export interface AutoApplyResult extends FillReport {
   via?: { board: JobBoard; outcome: BoardOutcome | 'matched' | 'no-match'; employerUrl: string };
   /** Board jobs that were not filled: why, for the candidate. The page is left open in Chrome. */
   notFilled?: string;
+  /** Set with `notFilled` when no Chrome window was opened. */
+  nothingOpened?: boolean;
+  /** A registered company's career-site job (jobs.comcast.com/…): the company, and the form its Apply link leads to. */
+  careerSite?: { company: string; formUrl: string };
   applicant: Applicant;
   submitted: false;
   /** Set when unanswered questions could be answered once with `node auto-apply.mjs --setup`. */
@@ -54,12 +62,18 @@ const FORM_READY: Record<ApplyPlatform, string> = {
   workable: 'form input[name="email"]',
   workday: '[data-automation-id="applyFlowPage"]',
   eightfold: EIGHTFOLD_READY,
+  jobvite: JOBVITE_READY,
+  bamboohr: BAMBOO_READY,
+  rippling: RIPPLING_READY,
 };
 
 /** Steps some platforms need before the form shows (Workable: cookie banner, "Apply now"). */
 const OPEN_FORM: Partial<Record<ApplyPlatform, (page: Page) => Promise<void>>> = {
   workable: openWorkableForm,
   workday: openWorkdayForm,
+  jobvite: openJobviteForm,
+  bamboohr: openBambooForm,
+  rippling: openRipplingForm,
 };
 
 /**
@@ -71,7 +85,8 @@ const OPEN_FORM: Partial<Record<ApplyPlatform, (page: Page) => Promise<void>>> =
 export async function autoApply({ applyUrl, resumePath, onStep, onStepsDone }: AutoApplyOptions): Promise<AutoApplyResult> {
   let target = applyFormFor(applyUrl);
   const board = target ? null : boardJobFor(applyUrl);
-  if (!target && !board) throw new Error(`Auto apply supports ${SUPPORTED_PLATFORMS} jobs, and ${BOARD_NAMES} jobs that lead to one. Not supported: ${applyUrl}`);
+  const site = target || board ? null : careerSiteJobFor(applyUrl);
+  if (!target && !board && !site) throw new Error(`Auto apply supports ${SUPPORTED_PLATFORMS} jobs, and ${BOARD_NAMES} jobs that lead to one. Not supported: ${applyUrl}`);
 
   const file = resolve(resumePath);
   const { text } = await extractResumeText({ resumePath: file });
@@ -79,6 +94,17 @@ export async function autoApply({ applyUrl, resumePath, onStep, onStepsDone }: A
   const extra = loadApplyProfile();
 
   let via: AutoApplyResult['via'];
+  let careerSite: AutoApplyResult['careerSite'];
+  if (site) {
+    // A career site that only lists jobs: read where its Apply link goes.
+    const form = await careerSiteFormUrl(applyUrl);
+    target = form ? applyFormFor(form) : null;
+    if (!form || !target) {
+      const notFilled = `${site.name}'s career site sends this application to a system auto apply doesn't fill (or the job has closed). Use Apply ↗ to apply there.`;
+      return { platform: null, formUrl: applyUrl, applicant, submitted: false, filled: [], failed: [], needsYou: [], resumeUploaded: false, notFilled, nothingOpened: true };
+    }
+    careerSite = { company: site.name, formUrl: form };
+  }
   if (board) {
     // A board job: its posting on the employer's own site, found without opening the board.
     const employer = await employerUrlFor(applyUrl);
@@ -90,7 +116,7 @@ export async function autoApply({ applyUrl, resumePath, onStep, onStepsDone }: A
       // The board shows the employer's link only after sign-in: nothing is opened.
       const notFilled = `Couldn't find this job on the employer's own job site, and ${board.board} shows the employer's application link only to signed-in members, so auto apply can't fill it. Use Apply ↗ to apply on ${board.board}.`;
       return { platform: null, formUrl: applyUrl, applicant, submitted: false, filled: [], failed: [], needsYou: [], resumeUploaded: false,
-        via: { board: board.board, outcome: 'no-match', employerUrl: '' }, notFilled };
+        via: { board: board.board, outcome: 'no-match', employerUrl: '' }, notFilled, nothingOpened: true };
     }
   }
 
@@ -124,21 +150,21 @@ export async function autoApply({ applyUrl, resumePath, onStep, onStepsDone }: A
       onStepsDone?.('review');
     })().catch((err) => logger.warn('Eightfold sign-in wait stopped', err));
     await page.bringToFront();
-    return { platform, formUrl, applicant, submitted: false, ...(via ? { via } : {}), filled: [], failed: [], needsYou: [], resumeUploaded: false, followsSteps: true, waitingForSignIn: true };
+    return { platform, formUrl, applicant, submitted: false, ...(via ? { via } : {}), ...(careerSite ? { careerSite } : {}), filled: [], failed: [], needsYou: [], resumeUploaded: false, followsSteps: true, waitingForSignIn: true };
   }
   if (!ready) throw new Error('No application form on this page; the job has probably closed.');
 
   if (platform === 'workday') {
-    return { platform, formUrl, applicant, submitted: false, ...(via ? { via } : {}), ...(await startWorkday(page, applicant, file, extra, onStep, onStepsDone)) };
+    return { platform, formUrl, applicant, submitted: false, ...(via ? { via } : {}), ...(careerSite ? { careerSite } : {}), ...(await startWorkday(page, applicant, file, extra, onStep, onStepsDone)) };
   }
 
-  const fill = { greenhouse: fillGreenhouse, ashby: fillAshby, lever: fillLever, workable: fillWorkable, eightfold: fillEightfold }[platform];
+  const fill = { greenhouse: fillGreenhouse, ashby: fillAshby, lever: fillLever, workable: fillWorkable, eightfold: fillEightfold, jobvite: fillJobvite, bamboohr: fillBamboo, rippling: fillRippling }[platform];
   const report = await fill(page, applicant, file, extra.answers ?? [], extra);
   await page.bringToFront();
   // Leave the reviewer at the top of the form.
   await page.evaluate(() => window.scrollTo(0, 0));
   const hint = setupHint(report.needsYou, extra.standard, !!(extra.linkedin ?? applicant.linkedin));
-  return { platform, formUrl, applicant, submitted: false, ...(via ? { via } : {}), ...report,...(hint ? { setupHint: hint } : {}) };
+  return { platform, formUrl, applicant, submitted: false, ...(via ? { via } : {}), ...(careerSite ? { careerSite } : {}), ...report,...(hint ? { setupHint: hint } : {}) };
 }
 
 /**

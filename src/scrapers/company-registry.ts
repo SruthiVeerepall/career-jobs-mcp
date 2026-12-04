@@ -1830,6 +1830,43 @@ const PRECONFIGURED: CompanyConfig[] = [
   // ── ukg ──
   { name: "Culver's", slug: 'culver-s', careerUrl: "https://www.culvers.com/careers", platform: 'ukg', platformIdentifier: "recruiting2.ultipro.com|CUL1004CULFS|e532cf53-c07c-4c3b-ba54-03feb99aa4f3" },
 
+
+  // ── Auto-discovered (2026-12-03; verified against the live board) ─────
+  // ── greenhouse ──
+  { name: "Octane Lending", slug: 'octane-lending', careerUrl: "https://octane.co/careers", platform: 'greenhouse', platformIdentifier: "octanelending" },
+  { name: "Bluevine", slug: 'bluevine', careerUrl: "https://www.bluevine.com/careers", platform: 'greenhouse', platformIdentifier: "bluevineus" },
+  // ── ashby ──
+  { name: "Monarch Money", slug: 'monarch-money', careerUrl: "https://www.monarchmoney.com/careers", platform: 'ashby', platformIdentifier: "monarchmoney" },
+  // ── workday ──
+  { name: "Ally Financial", slug: 'ally-financial', careerUrl: "https://www.ally.com/about/careers", platform: 'workday', platformIdentifier: "ally|wd1|Ally" },
+  { name: "Frost Bank", slug: 'frost-bank', careerUrl: "https://www.frostbank.com/careers", platform: 'workday', platformIdentifier: "frostbank|wd5|external" },
+  { name: "Western Alliance Bank", slug: 'western-alliance-bank', careerUrl: "https://www.westernalliancebancorporation.com/careers", platform: 'workday', platformIdentifier: "westernalliancebank|wd5|WAB" },
+  { name: "Ameriprise Financial", slug: 'ameriprise-financial', careerUrl: "https://www.ameriprise.com/careers", platform: 'workday', platformIdentifier: "ameriprise|wd5|Ameriprise" },
+  { name: "Nelnet", slug: 'nelnet', careerUrl: "https://www.nelnetinc.com/careers", platform: 'workday', platformIdentifier: "nelnet|wd1|MyNelnet" },
+  { name: "OneMain Financial", slug: 'onemain-financial', careerUrl: "https://www.onemainfinancial.com/careers", platform: 'workday', platformIdentifier: "myhrhome|wd1|OneMainCareers" },
+  { name: "Genworth", slug: 'genworth', careerUrl: "https://www.genworth.com/careers", platform: 'workday', platformIdentifier: "gnw|wd1|GNW" },
+  // ── eightfold ──
+  { name: "Millennium Management", slug: 'millennium-management', careerUrl: "https://www.mlp.com/careers", platform: 'eightfold', platformIdentifier: "mlp.eightfold.ai|mlp.com" },
+  // ── oracle-orc ──
+  { name: "Lazard", slug: 'lazard', careerUrl: "https://www.lazard.com/careers", platform: 'oracle-orc', platformIdentifier: "icbpjb.fa.ocs.oraclecloud.com|LazardProfessionalCareers" },
+  { name: "Citizens Financial Group", slug: 'citizens-financial-group', careerUrl: "https://jobs.citizensbank.com", platform: 'oracle-orc', platformIdentifier: "hcgn.fa.us2.oraclecloud.com|CX_1" },
+  { name: "BNY", slug: 'bny', careerUrl: "https://www.bny.com/corporate/global/en/careers.html", platform: 'oracle-orc', platformIdentifier: "eofe.fa.us2.oraclecloud.com|BNY-Careers" },
+  { name: "Navy Federal Credit Union", slug: 'navy-federal-credit-union', careerUrl: "https://www.navyfederal.org/about/careers.html", platform: 'oracle-orc', platformIdentifier: "fa-etbx-saasfaprod1.fa.ocs.oraclecloud.com|CX_1001" },
+  { name: "First Horizon", slug: 'first-horizon', careerUrl: "https://www.firsthorizon.com/First-Horizon-Corporation/Careers", platform: 'oracle-orc', platformIdentifier: "ibpwjb.fa.ocs.oraclecloud.com|CX_1" },
+  { name: "Chubb", slug: 'chubb', careerUrl: "https://www.chubb.com/us-en/about-chubb/careers.html", platform: 'oracle-orc', platformIdentifier: "fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com|CX_2001" },
+  // ── phenom ──
+  { name: "Synovus", slug: 'synovus', careerUrl: "https://www.synovus.com/about-us/careers", platform: 'phenom', platformIdentifier: "careers.synovus.com" },
+  { name: "RBC", slug: 'rbc', careerUrl: "https://jobs.rbc.com", platform: 'phenom', platformIdentifier: "jobs.rbc.com" },
+  { name: "Freddie Mac", slug: 'freddie-mac', careerUrl: "https://careers.freddiemac.com", platform: 'phenom', platformIdentifier: "careers.freddiemac.com" },
+  // ── successfactors ──
+  { name: "Aflac", slug: 'aflac', careerUrl: "https://careers.aflac.com", platform: 'successfactors', platformIdentifier: "careers.aflac.com" },
+  // ── radancy ──
+  { name: "Jack Henry", slug: 'jack-henry', careerUrl: "https://careers.jackhenry.com", platform: 'radancy', platformIdentifier: "careers.jackhenry.com" },
+  // ── icims-jra ──
+  { name: "First Citizens Bank", slug: 'first-citizens-bank', careerUrl: "https://jobs.firstcitizens.com", platform: 'icims-jra', platformIdentifier: "jobs.firstcitizens.com" },
+  // ── taleo ──
+  { name: "Equitable", slug: 'equitable', careerUrl: "https://equitable.com/about-us/careers", platform: 'taleo', platformIdentifier: "equitable.taleo.net|eqh_1" },
+
   // Job-board sources (2026-07-17) — cross-company boards; each returns direct apply
   // links with the real hiring company as companyName. Batch scripts show these as
   // "{Employer} (via {Board})". Indeed/ZipRecruiter/Glassdoor/Monster/CareerBuilder

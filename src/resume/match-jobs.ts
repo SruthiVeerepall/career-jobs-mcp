@@ -119,6 +119,8 @@ export interface MatchStats {
   droppedByRequirement: number;
   /** Kept without a description to screen — the source had none and it could not be fetched. */
   requirementUnverified: number;
+  /** Dropped because the description asks for more years than `maxYearsRequired`. */
+  droppedByYears: number;
 }
 
 export interface MatchOutcome {
@@ -152,6 +154,7 @@ export function matchJobs(
     duplicates: 0,
     droppedByRequirement: 0,
     requirementUnverified: 0,
+    droppedByYears: 0,
   };
 
   const matches: ResumeJobMatch[] = [];

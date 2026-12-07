@@ -1,5 +1,6 @@
 import type { CandidateProfile } from '../types.js';
 import type { ResumeSearchResult } from './search.js';
+import { yearsLabel } from '../utils/experience-requirement.js';
 
 /** One-paragraph summary of what was read out of the resume. */
 export function renderProfile(profile: CandidateProfile): string {
@@ -45,12 +46,13 @@ export function renderSearchResult(result: ResumeSearchResult): string {
         continue;
       }
       out.push('');
-      out.push('| # | Title | Company | Location | Posted | Match | Apply URL |');
-      out.push('|---|-------|---------|----------|--------|-------|-----------|');
+      // "Exp." = the years of experience the description asks for; "—" when it states none.
+      out.push('| # | Title | Company | Location | Posted | Match | Exp. | Apply URL |');
+      out.push('|---|-------|---------|----------|--------|-------|------|-----------|');
       for (const m of rows) {
         const company = m.via ? `${cell(m.company)} (via ${m.via})` : cell(m.company);
         const url = m.applyUrl ? `[Apply](${m.applyUrl})` : 'N/A';
-        out.push(`| ${++n} | ${cell(m.title)} | ${company} | ${cell(m.locations)} | ${m.postedDate} | ${m.matchPercent}% | ${url} |`);
+        out.push(`| ${++n} | ${cell(m.title)} | ${company} | ${cell(m.locations)} | ${m.postedDate} | ${m.matchPercent}% | ${yearsLabel(m.yearsRequired) ? `${yearsLabel(m.yearsRequired)} yrs` : '—'} | ${url} |`);
       }
     }
   }
@@ -64,6 +66,7 @@ export function renderSearchResult(result: ResumeSearchResult): string {
     `${stats.droppedByRequirement} requiring clearance / US citizenship`,
     `${stats.duplicates} duplicates`,
   ];
+  if (stats.droppedByYears > 0) dropped.push(`${stats.droppedByYears} asking for more years of experience than the limit`);
   out.push(`_Filtered out: ${dropped.join(', ')}._`);
   if (stats.requirementUnverified > 0) {
     out.push(

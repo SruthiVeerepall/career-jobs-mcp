@@ -11,6 +11,7 @@ export const searchJobsForResumeSchema = {
   limit: z.number().int().min(1).max(500).optional().describe('Max jobs returned. Default: all matches.'),
   yearsOfExperience: z.number().min(0).max(45).optional().describe('Override the years of experience inferred from the resume.'),
   country: z.string().optional().describe("Country to restrict to (e.g. 'US', 'CA', 'ANY'). Defaults to the country detected in the resume header."),
+  maxYearsRequired: z.number().int().min(0).max(40).optional().describe('Drop jobs whose description asks for more years of experience than this (e.g. 7 hides "8+ years" jobs). Jobs stating no number are kept. Default: no limit; every match lists the years it asks for (yearsRequired).'),
   matchThreshold: z.number().min(0).max(30).optional().describe('Minimum title score. Default 5 (== a 60% profile match).'),
   extraSearchTerms: z.array(z.string()).optional().describe('Additional keywords for the job boards, on top of the ones derived from the resume.'),
   format: z.enum(['markdown', 'json']).optional().describe("'markdown' (default) returns a ready-to-read table of apply links; 'json' returns structured matches."),
@@ -25,6 +26,7 @@ export type SearchJobsForResumeArgs = {
   limit?: number;
   yearsOfExperience?: number;
   country?: string;
+  maxYearsRequired?: number;
   matchThreshold?: number;
   extraSearchTerms?: string[];
   format?: 'markdown' | 'json';

@@ -22,6 +22,7 @@ import { scrapeMany } from './dist/scrapers/orchestrator.js';
 import { OVER_5YR, CLEARANCE, isUSJob, matchesProfile, resumeScore } from './dist/utils/job-filters.js';
 import { parsePostedDate } from './dist/utils/posted-date.js';
 import { screenRequirements } from './dist/utils/requirement-screen.js';
+import { requiredYears, yearsLabel } from './dist/utils/experience-requirement.js';
 import { JOB_BOARDS, bySourceThenScore, companySitesFirst, crossSourceKey, sourceOf } from './dist/utils/source-priority.js';
 
 // Load all companies, excluding custom/oracle-orc (Puppeteer-based) platforms.
@@ -158,6 +159,8 @@ async function run() {
   // "Engineer (TS/SCI)"; "Must be a U.S. citizen" / "Secret clearance required" live in the body.
   const screened = await screenRequirements(jobs, (j) => j.listing);
   jobs.splice(0, jobs.length, ...screened.kept);
+  // Years of experience each description asks for, shown in the "Exp." column.
+  for (const j of jobs) j.yearsRequired = requiredYears(screened.descriptions.get(j)).years;
   if (screened.blocked.length > 0) {
     console.log(`Excluded ${screened.blocked.length} postings whose description requires a security clearance or US citizenship.`);
   }
@@ -183,14 +186,14 @@ async function run() {
       console.log('_None in this window._');
       continue;
     }
-    console.log('| # | Title | Company | Location | Posted | Score | Apply |');
-    console.log('|---|-------|---------|----------|--------|-------|-------|');
+    console.log('| # | Title | Company | Location | Posted | Score | Exp. | Apply |');
+    console.log('|---|-------|---------|----------|--------|-------|------|-------|');
     for (const job of rows) {
       const t = job.title.replace(/\|/g, '-');
       const c = job.company.replace(/\|/g, '-');
       const l = job.locations.replace(/\|/g, '/');
       const url = job.applyUrl ? `[Apply](${job.applyUrl})` : 'N/A';
-      console.log(`| ${++n} | ${t} | ${c} | ${l} | ${job.postedDate} | ${job.score} | ${url} |`);
+      console.log(`| ${++n} | ${t} | ${c} | ${l} | ${job.postedDate} | ${job.score} | ${yearsLabel(job.yearsRequired) ? yearsLabel(job.yearsRequired) + ' yrs' : '—'} | ${url} |`);
     }
   }
 

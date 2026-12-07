@@ -31,6 +31,8 @@ Use it from Claude (as an [MCP](https://modelcontextprotocol.io/) server) or fro
 - **Filters strictly.** Last 3 days, US only, junior to Senior, no security clearance or
   citizenship requirement (checked in the job description).
 - **Scores each job with a JD Match %.** See [How JD Match works](#how-jd-match-works).
+- **Shows the years of experience each job asks for**, read from its description, so you can
+  filter out "8+ years" or "10+ years" jobs. See [Years of experience](#years-of-experience).
 - **Exports** to an Excel sheet and the Job Quest Board, with Applied? ticks, a daily goal and a
   streak.
 - **Auto-fills applications** on Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling.
@@ -75,6 +77,7 @@ press Submit yourself.
 node find-jobs-for-resume.mjs --resume <path>                 # last 3 days
 node find-jobs-for-resume.mjs --resume <path> --today         # last 24 hours
 node find-jobs-for-resume.mjs --resume <path> --week --limit 50
+node find-jobs-for-resume.mjs --resume <path> --max-years 7   # leave out jobs asking for 8+ years
 node find-jobs-for-resume.mjs --resume <path> --json > jobs.json
 ```
 
@@ -84,6 +87,7 @@ node find-jobs-for-resume.mjs --resume <path> --json > jobs.json
 | `--today` / `--week` / `--days <n>` | Window (default 3 days) |
 | `--limit <n>` | Maximum results |
 | `--years <n>` / `--country <code>` | Override what was read from the résumé (`US`, `CA`, `ANY`…) |
+| `--max-years <n>` | Drop jobs whose description asks for more than n years of experience (jobs stating no number are kept) |
 | `--remote-only` | Remote jobs only |
 | `--profile-only` | Show the parsed profile and stop |
 | `--json` | JSON instead of a table |
@@ -110,6 +114,26 @@ Java / Full Stack profile described in `CLAUDE.md`.
 
 Real job descriptions list more skills than one person has, so about 60% and up is a good fit.
 
+### Years of experience
+
+Every job's description is read for the years of experience it asks for ("8+ years of
+experience with Java"). Nothing is dropped by default; the number is shown so you can filter.
+
+| Output | Where it shows | How to filter |
+|---|---|---|
+| Job Quest Board | An "8+ yrs exp" tag on the job (hover for the sentence it came from) | **Experience asked** chips: 0–2, 3–5, 6–7, 8–9, 10+, Not stated. Pick one or more to show only those jobs |
+| Excel sheet | **Years Req.** column (the sentence is the cell's note) | Excel's number filter on that column |
+| Search table / JSON | **Exp.** column, `yearsRequired` and `yearsEvidence` in JSON | `--max-years <n>` or `maxYearsRequired` |
+
+- A range counts as its lower end ("3-5 years" is 3).
+- With several numbers, the largest required one counts ("10+ years overall, 6+ in Java" is 10).
+- A number under "preferred" or "nice to have" counts only when nothing is required.
+- "…or 9 years in lieu of a degree" is not counted when a number with a degree is given.
+- Years that aren't about you are ignored: the company's age, "18 years of age", "4-year
+  degree", vesting.
+- A job that states no number, or whose description could not be read, is **Not stated** and is
+  never dropped.
+
 ## Excel sheet and Job Quest Board
 
 ```bash
@@ -131,10 +155,10 @@ node export-jobs-xlsx.mjs --resume <path> --html --out job-quest.html           
 | `--html` / `--artifact` | Write only the page (standalone / publish-ready) |
 
 - **The sheet** has an **Applied?** checkbox per job (Excel 365; other apps show TRUE/FALSE), a
-  running total, **Apply** and **⚡ Auto apply** links, and **↻ Today / 3 days / Week / Month**
+  **Years Req.** column, a running total, **Apply** and **⚡ Auto apply** links, and **↻ Today / 3 days / Week / Month**
   refresh links.
-- **The Job Quest Board** shows the same jobs with a daily goal, a streak, top picks by JD match
-  and Applied ticks. On claude.ai your ticks are saved to your account; opened from disk, they
+- **The Job Quest Board** shows the same jobs with a daily goal, a streak, top picks by JD match,
+  **Experience asked** filter chips and Applied ticks. On claude.ai your ticks are saved to your account; opened from disk, they
   are saved in that browser.
 - **Publishing** to claude.ai is done by a short unattended Claude Code session
   (`publish-job-page.mjs`), so it needs a recent Claude Code (the VS Code extension's bundled
@@ -283,7 +307,7 @@ Engineer roles at Stripe and Netflix"*.
 
 | Tool | What it does |
 |---|---|
-| `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `format`) |
+| `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `maxYearsRequired`, `format`) |
 | `parseResume` | Show what was read from a résumé, without searching |
 | `autoApplyJob` | Fill a Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR or Rippling application in Chrome (`applyUrl`, `resumePath`); never submits. A board job page is first looked up on the employer's own job site (`via`; `notFilled` says why when there is no match). Workday: returns `waitingForSignIn` / `followsSteps` and fills each step as it opens |
 | `refreshJobQuest` | Rerun the daily export for 1, 3, 7 or 30 days and update every output |
@@ -340,7 +364,7 @@ src/
   scrapers/               company registry, orchestrator, one scraper per platform/board
   resume/                 résumé → profile, title matching, JD match, applicant data
   apply/                  Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling auto-fill, answers by label (label-form.ts), board job → employer posting (employer-match.ts, board-link.ts), career-site job → its real form (career-site.ts), saved answers, jobquest:// links
-  utils/                  filters, dates, clearance screen, browser, cache helpers
+  utils/                  filters, dates, clearance screen, years-of-experience reader, browser, cache helpers
 templates/job-quest.html  the Job Quest Board page
 find-jobs-for-resume.mjs  résumé search (CLI)
 export-jobs-xlsx.mjs      Excel sheet + page (with xlsx-checkboxes.mjs, jobs-html.mjs, excel-session.mjs)
@@ -367,7 +391,9 @@ npm run dev     # recompile on save
 - A 24-hour window is mostly job-board results, because companies publish in batches. Use 3 days
   or a week for more company jobs.
 - Jobs with no posting date are left out on purpose.
-- JD Match does not compare the years of experience a job asks for with yours.
+- JD Match does not compare the years of experience a job asks for with yours; the years are
+  shown separately (see [Years of experience](#years-of-experience)). About 3 in 10 job
+  descriptions state no number.
 - Auto apply covers Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling only (plus career-site jobs whose Apply link leads to one of them). SuccessFactors, iCIMS, Oracle, Taleo, UKG, ADP and Avature applications need an account and several steps, and are not filled.
   SmartRecruiters blocks automated browsers with a bot check, so it isn't supported.
 - Board jobs get Auto apply only when the same job is found on the employer's own board (about

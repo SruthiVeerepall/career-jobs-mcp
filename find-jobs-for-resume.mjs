@@ -21,6 +21,7 @@
  *   --days <n>        Custom window in days
  *   --limit <n>       Cap the number of results
  *   --years <n>       Override the years of experience read from the resume
+ *   --max-years <n>   Drop jobs whose description asks for more than n years of experience
  *   --country <code>  Override the country restriction (US, CA, ANY, …)
  *   --remote-only     Remote postings only
  *   --profile-only    Print the parsed profile and exit without searching
@@ -51,6 +52,7 @@ const options = {
   postedWithinDays: windowDays,
   limit: arg('limit') ? Number(arg('limit')) : undefined,
   yearsOfExperience: arg('years') ? Number(arg('years')) : undefined,
+  maxYearsRequired: arg('max-years') ? Number(arg('max-years')) : undefined,
   country: arg('country'),
   remoteOnly: has('remote-only'),
 };

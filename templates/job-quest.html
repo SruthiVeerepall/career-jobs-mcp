@@ -164,6 +164,8 @@ main.wrap{padding-block:22px 116px;display:flex;flex-direction:column;gap:22px}
 .tag{font-size:12px;font-weight:500;background:var(--sunken);border:1px solid var(--line);padding:1px 7px;border-radius:5px;color:var(--muted);white-space:nowrap}
 .tag.new{background:var(--spark-soft);border-color:transparent;color:var(--spark)}
 .tag.repost{background:var(--gold-soft);border-color:transparent;color:var(--warn)}
+.tag.yrs{cursor:help}
+.tag.yrs.hi{background:var(--gold-soft);border-color:transparent;color:var(--warn)}
 .side{display:flex;align-items:center;gap:14px}
 .go{display:inline-block;font-size:13px;font-weight:600;text-decoration:none;border-radius:7px;padding:7px 13px;background:var(--accent);color:var(--on-accent);white-space:nowrap}
 .go:hover{background:var(--accent-hover)}
@@ -282,6 +284,18 @@ a.auto{text-decoration:none}
         <button class="chip" id="j-0" data-jd="0" aria-pressed="true">Any</button>
         <button class="chip" id="j-40" data-jd="40" aria-pressed="false">40%+</button>
         <button class="chip" id="j-70" data-jd="70" aria-pressed="false">70%+</button>
+      </div>
+      <!-- Years of experience the job description asks for. Pick any number of chips to show
+           only those jobs; none picked = every job. Bounds match YEARS_BUCKETS in
+           src/utils/experience-requirement.ts. -->
+      <div class="row" role="group" aria-label="Experience asked" id="yrs-row">
+        <span class="lbl">Experience asked</span>
+        <button class="chip" id="y-0-2" data-yrs="0-2" aria-pressed="false">0–2 yrs</button>
+        <button class="chip" id="y-3-5" data-yrs="3-5" aria-pressed="false">3–5 yrs</button>
+        <button class="chip" id="y-6-7" data-yrs="6-7" aria-pressed="false">6–7 yrs</button>
+        <button class="chip" id="y-8-9" data-yrs="8-9" aria-pressed="false">8–9 yrs</button>
+        <button class="chip" id="y-10" data-yrs="10+" aria-pressed="false">10+ yrs</button>
+        <button class="chip" id="y-none" data-yrs="none" aria-pressed="false" title="The job description states no number of years, or could not be read">Not stated</button>
       </div>
       <div class="row">
         <span class="lbl">Show</span>
@@ -410,7 +424,11 @@ function stats(){
 }
 
 /* ---- rendering ---- */
-var f = { q: "", src: "all", jd: 0, hide: false, only: false, sort: "best" };
+var f = { q: "", src: "all", jd: 0, yrs: {}, hide: false, only: false, sort: "best" };
+/* Years of experience the description asks for -> bucket id (yearsBucket() in experience-requirement.ts). */
+var HAS_YRS = JOBS.some(function(j){ return typeof j.yrs === "number"; });
+function yrsBucket(j){ var y = j.yrs; return typeof y !== "number" ? "none" : y <= 2 ? "0-2" : y <= 5 ? "3-5" : y <= 7 ? "6-7" : y <= 9 ? "8-9" : "10+"; }
+function yrsTag(j){ return typeof j.yrs === "number" ? '<span class="tag yrs' + (j.yrs >= 8 ? " hi" : "") + '" title="' + esc(j.yrsWhy || "Years of experience the job description asks for") + '">' + j.yrs + '+ yrs exp</span>' : ''; }
 var page = { company: 1, board: 1 };
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; }); }
 function safeUrl(u){ return /^https?:\/\//i.test(u || "") ? u : ""; }
@@ -434,6 +452,7 @@ function card(j){
     + (url ? '<a class="title" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(j.title) + '</a>' : '<span class="title">' + esc(j.title) + '</span>')
     + '<div class="sub" title="' + esc(j.location) + '"><b>' + esc(j.company) + '</b> · ' + esc(j.location) + '</div>'
     + '<div class="meta"><span class="tag' + (j.repost ? " repost" : age !== null && age < 1 ? " new" : "") + '">' + (age !== null && age < 1 && !j.repost ? "New · " : "") + esc(j.posted) + '</span>'
+    + yrsTag(j)
     + (j.via ? '<span class="tag">via ' + esc(j.via) + '</span>' : '')
     + (j.platform && j.platform !== "Other" && j.platform !== j.via ? '<span class="tag">' + esc(j.platform) + '</span>' : '')
     + '</div>' + autoNote(j) + '</div>'
@@ -530,6 +549,7 @@ function autoApply(k){
 function matches(j){
   if (f.src !== "all" && j.group !== f.src) return false;
   if (f.jd && !(typeof j.jd === "number" && j.jd >= f.jd)) return false;
+  if (Object.keys(f.yrs).length && !f.yrs[yrsBucket(j)]) return false;
   if (f.hide && applied[j.k]) return false;
   if (f.only && !applied[j.k]) return false;
   if (f.q) { var hay = (j.title + " " + j.company + " " + j.location + " " + (j.via || "")).toLowerCase(); if (hay.indexOf(f.q) === -1) return false; }
@@ -666,6 +686,13 @@ function renderProgress(){
 function renderStatic(){
   document.getElementById("t-total").textContent = JOBS.length;
   if (!HAS_JD) document.getElementById("jd-row").hidden = true;
+  // Experience chips: hidden when no description stated a number; each shows how many jobs it holds.
+  if (!HAS_YRS) document.getElementById("yrs-row").hidden = true;
+  else document.querySelectorAll("[data-yrs]").forEach(function(b){
+    var n = JOBS.filter(function(j){ return yrsBucket(j) === b.dataset.yrs; }).length;
+    b.textContent = b.textContent.replace(/\s*\(\d+\)$/, "") + " (" + n + ")";
+    b.disabled = !n;
+  });
   var company = JOBS.filter(function(j){ return j.group === "company"; }).length;
   var strong = JOBS.filter(function(j){ return j.jd >= 70; }).length;
   var when = META.generatedAt ? new Date(META.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
@@ -735,6 +762,7 @@ document.addEventListener("click", function(ev){
   if (b.id === "goal-minus" || b.id === "goal-plus") { goal = Math.max(1, Math.min(40, goal + (b.id === "goal-plus" ? 1 : -1))); saveGoal(); renderProgress(); return; }
   if (b.dataset.src) { f.src = b.dataset.src; document.querySelectorAll("[data-src]").forEach(function(x){ x.setAttribute("aria-pressed", x === b); }); }
   else if (b.dataset.jd) { f.jd = +b.dataset.jd; document.querySelectorAll("[data-jd]").forEach(function(x){ x.setAttribute("aria-pressed", x === b); }); }
+  else if (b.dataset.yrs) { if (f.yrs[b.dataset.yrs]) delete f.yrs[b.dataset.yrs]; else f.yrs[b.dataset.yrs] = 1; b.setAttribute("aria-pressed", !!f.yrs[b.dataset.yrs]); }
   else if (b.id === "hide-applied") { f.hide = !f.hide; f.only = false; }
   else if (b.id === "only-applied") { f.only = !f.only; f.hide = false; }
   else if (b.dataset.pg) {

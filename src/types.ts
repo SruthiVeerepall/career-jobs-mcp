@@ -154,6 +154,10 @@ export interface ResumeJobMatch {
   jdMatchedSkills?: string[];
   /** Skills the job description asks for that the résumé lacks. */
   jdMissingSkills?: string[];
+  /** Minimum years of experience the description asks for; null when it states none or was unreadable. */
+  yearsRequired?: number | null;
+  /** The sentence `yearsRequired` was read from. */
+  yearsEvidence?: string;
 }
 
 export interface ScrapeResult {

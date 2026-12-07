@@ -40,8 +40,8 @@ Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Ri
    A job whose description can't be read is **kept** and counted (`requirementUnverified`);
    every drop is listed with its sentence in `meta.requirementExcluded`. Add real phrasings to
    `test/requirement-screen.test.mjs` instead of loosening a pattern.
-5. **Output:** markdown table `# | Title | Company | Location | Posted | Apply URL`, with direct
-   apply links. Say so clearly when there are zero results and suggest a wider window.
+5. **Output:** markdown table `# | Title | Company | Location | Posted | Exp. | Apply URL`, with direct
+   apply links ("Exp." = years the description asks for, "—" when none stated). Say so clearly when there are zero results and suggest a wider window.
    **Company career sites first, job boards after**, then by score
    (`src/utils/source-priority.ts`); a board copy of a job already found on the employer's site
    is dropped (`crossSourceKey`). A 24h window is mostly board results, because company sites
@@ -66,9 +66,9 @@ Rules 1, 3, 4 and 5 still apply.
 
 | Surface | Use |
 |---|---|
-| `searchJobsForResume` (MCP) | Résumé → ranked table. `resumePath`/`resumeText`, `postedWithinDays`, `limit`, `companies`, `remoteOnly`, `format`. Overrides: `yearsOfExperience`, `country`, `matchThreshold`, `extraSearchTerms`. |
+| `searchJobsForResume` (MCP) | Résumé → ranked table. `resumePath`/`resumeText`, `postedWithinDays`, `limit`, `companies`, `remoteOnly`, `maxYearsRequired`, `format`. Overrides: `yearsOfExperience`, `country`, `matchThreshold`, `extraSearchTerms`. |
 | `parseResume` (MCP) | Show the derived profile without scraping. Run it first on a new résumé. |
-| `node find-jobs-for-resume.mjs --resume <path>` | Same from the CLI (`--today`/`--week`/`--days n`, `--limit`, `--years`, `--country`, `--remote-only`, `--profile-only`, `--json`). |
+| `node find-jobs-for-resume.mjs --resume <path>` | Same from the CLI (`--today`/`--week`/`--days n`, `--limit`, `--years`, `--max-years`, `--country`, `--remote-only`, `--profile-only`, `--json`). |
 
 Formats: `.pdf .docx .txt .md .html`; scanned PDFs are rejected. Import
 `pdf-parse/lib/pdf-parse.js`, not the package root (the root reads a missing sample file under ESM).
@@ -135,6 +135,27 @@ group. Descriptions are fetched once, reused by the clearance screen, and cached
 `job_descriptions` table. **LinkedIn descriptions are fetched one at a time** (250ms gap, 429
 backoff, host skipped 10 min after repeated refusals); in parallel LinkedIn refused ~90%.
 
+**Years of experience asked** (`requiredYears()`, `src/utils/experience-requirement.ts`): read
+from the description the screen already fetched, on every output: `yearsRequired` /
+`yearsEvidence` on each match, the tables' "Exp." column, the sheet's "Years Req." column
+(evidence = cell note), the page's "N+ yrs exp" tag and **Experience asked** chips.
+**Shown, never dropped by default** (user decision: show-only bucket chips, nothing
+pre-filtered); only `maxYearsRequired` / `--max-years` drops, via `screenRequirements`'
+`accept` option so `limit` still fills (`stats.droppedByYears`). Not stated or unreadable →
+`null`, bucket `none`, always kept. Buckets `0-2, 3-5, 6-7, 8-9, 10+, none`
+(`YEARS_BUCKETS`); the template's `yrsBucket()` and `data-yrs` chips must agree (tested).
+Rules: a number counts only next to experience wording ("N years of … experience", "N years
+building", "N years of Java development", "Experience: N years") in a sentence about the
+candidate, so the employer's age, "18 years of age", "4-year degree", vesting and "within
+the last 2 years" are not read; a range is its lower end; the **largest** required number
+wins ("10+ overall, 6+ in Java" = 10; "BS + 8 or MS + 6" = 8); a degree substitute ("9 years
+in lieu of a degree", "with an associate degree / high school diploma", judged per clause)
+only when nothing else is stated, then the smallest; a number inside `preferredSpans()`
+only when nothing is required. Entities (`&ndash;`, `&rsquo;`) are decoded first: "7&ndash;10
+years" read as 10 and "years&rsquo;" ended the sentence. On 1,641 cached JDs: 72% state a
+number (0–2: 175, 3–5: 668, 6–7: 154, 8–9: 122, 10+: 56). Add real phrasings to
+`test/experience-requirement.test.mjs` instead of loosening a pattern.
+
 **Board keywords are per-résumé.** Keyword boards (LinkedIn, SimplyHired, BuiltIn, Remotive,
 Workable, Himalayas, Jobicy) get the résumé's terms, and **their cache rows are keyed by those
 terms**. Company scrapers are not keyed by terms (they fetch the whole board).
@@ -169,7 +190,7 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
 | Script | Purpose |
 |---|---|
 | `node find-java-24h.mjs` (`--today`/`--week`) | Fallback-profile search across all companies and boards |
-| `node export-jobs-xlsx.mjs` | Same search → `job-results.xlsx`: Applied? checkboxes (`xlsx-checkboxes.mjs`), total, Apply / Auto Apply links, ↻ refresh links. Flags: `--resume`, `--today`/`--week`/`--month`/`--days n`, `--out`, `--min-jd-match n` |
+| `node export-jobs-xlsx.mjs` | Same search → `job-results.xlsx`: Applied? checkboxes (`xlsx-checkboxes.mjs`), Years Req. column, total, Apply / Auto Apply links, ↻ refresh links. Flags: `--resume`, `--today`/`--week`/`--month`/`--days n`, `--out`, `--min-jd-match n` |
 | `… --page <path>` | Also write the Job Quest page and publish it (`--no-publish`, `--publish-url`, `--local-page <path>` for a standalone copy) |
 | `… --html` / `--artifact` | Write only the page (standalone / publish-ready) |
 | `node refresh-job-quest.mjs --days 1\|3\|7\|30` | Rerun the last `--resume --page` export for a new window, updating sheet, pages and board. `--detach`, `--status` |

@@ -53,6 +53,7 @@ import { closeInExcel, isLocked, openInExcel, readAppliedUrls } from './excel-se
 import { saveOutputs } from './job-quest-outputs.mjs';
 import { byJdMatch } from './dist/resume/jd-match.js';
 import { screenRequirements } from './dist/utils/requirement-screen.js';
+import { requiredYears, yearsBucket } from './dist/utils/experience-requirement.js';
 import { JOB_BOARDS, bySourceThenScore, companySitesFirst, crossSourceKey, sourceOf } from './dist/utils/source-priority.js';
 
 const ALL_SLUGS = [...companyRegistry.companies.values()]
@@ -173,6 +174,8 @@ async function collectFromResume() {
     jdMatchStatus: m.jdMatchStatus,
     jdMatchedSkills: m.jdMatchedSkills ?? [],
     jdMissingSkills: m.jdMissingSkills ?? [],
+    yearsRequired: m.yearsRequired ?? null,
+    yearsEvidence: m.yearsEvidence,
     source: m.source,
     platform: platformOf(m.applyUrl),
     url: m.applyUrl,
@@ -285,6 +288,11 @@ async function collectFromRegistryProfile() {
   // "Engineer (TS/SCI)"; "Must be a U.S. citizen" / "Secret clearance required" live in the body.
   const screened = await screenRequirements(jobs, (j) => j.listing);
   jobs.splice(0, jobs.length, ...screened.kept);
+  for (const j of jobs) {
+    const asked = requiredYears(screened.descriptions.get(j));
+    j.yearsRequired = asked.years;
+    j.yearsEvidence = asked.evidence;
+  }
   if (screened.blocked.length > 0) {
     console.log(`Excluded ${screened.blocked.length} postings whose description requires a security clearance or US citizenship.`);
   }
@@ -368,6 +376,9 @@ async function run() {
     { header: 'Posted', key: 'posted', width: 9 },
     { header: 'Score', key: 'score', width: 7 },
     { header: 'JD Match %', key: 'jdMatch', width: 11 },
+    // Minimum years of experience the description asks for; blank when it states none.
+    // A real number, so Excel's number filter works ("greater than or equal to 8").
+    { header: 'Years Req.', key: 'years', width: 11 },
     { header: 'Platform', key: 'platform', width: 15 },
     { header: 'Apply', key: 'apply', width: 12 },
     // Auto-apply jobs (Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR, Rippling, and board or career-site jobs leading to one): a jobquest:// link that fills the form in Chrome from the résumé
@@ -406,12 +417,19 @@ async function run() {
       score: j.score,
       // A real number so the column sorts/filters numerically in Excel.
       jdMatch: hasJd ? j.jdMatchPercent / 100 : (RESUME ? 'N/A' : ''),
+      years: typeof j.yearsRequired === 'number' ? j.yearsRequired : '',
       platform: j.platform,
       apply: j.url ? { text: 'Apply ↗', hyperlink: j.url } : '',
       auto: autoLink(j.auto) ? { text: '⚡ Auto apply', hyperlink: autoLink(j.auto) } : '',
       url: j.url,
     });
     row.getCell('applied').alignment = { horizontal: 'center' };
+    const yc = row.getCell('years');
+    yc.alignment = { horizontal: 'center' };
+    if (typeof j.yearsRequired === 'number') {
+      yc.numFmt = '0"+"';
+      if (j.yearsEvidence) yc.note = j.yearsEvidence;
+    }
     const sc = row.getCell('score');
     sc.alignment = { horizontal: 'center' };
     sc.font = { bold: true, color: { argb: scoreFont(j.score) } };
@@ -496,6 +514,10 @@ async function run() {
     console.log(`  JD match: ${jd70} strong (≥70%), ${jd40} partial (40–69%) — best fit first within each group`);
   }
   console.log(`  ${fromCompanies} from company career sites (listed first), ${jobs.length - fromCompanies} from job boards`);
+  {
+    const n = (id) => jobs.filter(j => yearsBucket(j.yearsRequired) === id).length;
+    console.log(`  Years of experience asked: 0–2: ${n('0-2')}, 3–5: ${n('3-5')}, 6–7: ${n('6-7')}, 8–9: ${n('8-9')}, 10+: ${n('10+')}, not stated: ${n('none')} (filter on the page, or on the "Years Req." column)`);
+  }
   if (autoCount) console.log(`  ${autoCount} jobs have an "Auto apply" link (Greenhouse/Ashby/Lever/Workable/Workday/Eightfold/Jobvite/BambooHR/Rippling forms, and job board or career-site pages whose Apply button leads to one)`
     + ` (one-time setup: node install-auto-apply.mjs --resume <path>)`);
   console.log(`  Tick the "Applied?" checkbox to mark a job done; the row greys out and row ${totalRowNum} counts your applications.`);

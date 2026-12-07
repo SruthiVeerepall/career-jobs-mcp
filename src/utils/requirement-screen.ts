@@ -265,6 +265,8 @@ export interface ScreenOutcome<T> {
   unverified: number;
   /** The description each kept item was screened on, for callers that score it further. */
   descriptions: Map<T, string>;
+  /** Passed the screen but turned down by the caller's `accept` (e.g. asks for too many years). */
+  rejected: T[];
 }
 
 type ScreenResult = RequirementVerdict & { verified: boolean; description?: string };
@@ -305,10 +307,16 @@ async function screenOne(job: JobListing): Promise<ScreenResult> {
 export async function screenRequirements<T>(
   items: T[],
   jobOf: (item: T) => JobListing,
-  options: { concurrency?: number; stopAfter?: number; onProgress?: (done: number, total: number) => void } = {},
+  options: {
+    concurrency?: number;
+    stopAfter?: number;
+    onProgress?: (done: number, total: number) => void;
+    /** A further test on the description just read; a job failing it does not count towards `stopAfter`. */
+    accept?: (item: T, description: string | undefined) => boolean;
+  } = {},
 ): Promise<ScreenOutcome<T>> {
   const concurrency = Math.max(1, options.concurrency ?? 16);
-  const outcome: ScreenOutcome<T> = { kept: [], blocked: [], unverified: 0, descriptions: new Map() };
+  const outcome: ScreenOutcome<T> = { kept: [], blocked: [], unverified: 0, descriptions: new Map(), rejected: [] };
 
   // Fixed-size batches in rank order, so `stopAfter` keeps the best-ranked survivors.
   for (let i = 0; i < items.length; i += concurrency) {
@@ -318,6 +326,8 @@ export async function screenRequirements<T>(
       const v = verdicts[j];
       if (v.blocked) {
         outcome.blocked.push({ item, verdict: { blocked: true, kind: v.kind, evidence: v.evidence } });
+      } else if (options.accept && !options.accept(item, v.description)) {
+        outcome.rejected.push(item);
       } else {
         outcome.kept.push(item);
         if (v.description) outcome.descriptions.set(item, v.description);

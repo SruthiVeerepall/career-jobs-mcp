@@ -108,7 +108,8 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "Flexport", slug: 'flexport', careerUrl: "https://www.flexport.com/careers", platform: 'greenhouse', platformIdentifier: "flexport" },
 { name: "project44", slug: 'project44', careerUrl: "https://www.project44.com/careers", platform: 'greenhouse', platformIdentifier: "project44" },
 { name: "FourKites", slug: 'fourkites', careerUrl: "https://www.fourkites.com/careers", platform: 'greenhouse', platformIdentifier: "fourkites" },
-{ name: "Udemy", slug: 'udemy', careerUrl: "https://about.udemy.com/careers", platform: 'greenhouse', platformIdentifier: "udemy" },
+// Udemy: Greenhouse board 'udemy' is gone (404, 2026-12-06) and about.udemy.com/careers now sends
+// its job search to careers.coursera.com; the Coursera entry covers that employer.
 { name: "DataCamp", slug: 'datacamp', careerUrl: "https://www.datacamp.com/jobs", platform: 'greenhouse', platformIdentifier: "datacamp" },
 { name: "Greenhouse", slug: 'greenhouse', careerUrl: "https://www.greenhouse.com/careers", platform: 'greenhouse', platformIdentifier: "greenhouse" },
 { name: "Gusto", slug: 'gusto', careerUrl: "https://gusto.com/about/careers", platform: 'greenhouse', platformIdentifier: "gusto" },
@@ -239,7 +240,8 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "Sumo Logic", slug: 'sumo-logic', careerUrl: "https://www.sumologic.com/careers", platform: 'greenhouse', platformIdentifier: "sumologic" },
 { name: "Materialize", slug: 'materialize', careerUrl: "https://materialize.com/careers", platform: 'ashby', platformIdentifier: "materialize" },
 { name: "ZoomInfo", slug: 'zoominfo', careerUrl: "https://www.zoominfo.com/about/careers", platform: 'greenhouse', platformIdentifier: "zoominfo" },
-{ name: "Apollo.io", slug: 'apollo-io', careerUrl: "https://www.apollo.io/careers", platform: 'greenhouse', platformIdentifier: "apolloio" },
+// Apollo.io moved from Greenhouse ('apolloio', 404) to Ashby (2026-12-06).
+{ name: "Apollo.io", slug: 'apollo-io', careerUrl: "https://www.apollo.io/careers", platform: 'ashby', platformIdentifier: "apollo" },
 // HubSpot: Greenhouse boards 'hubspot' and 'hubspotjobs' both 404 (2026-10-16), and hubspot.com's own
 // careers GraphQL (wtcfns.hubspot.com/careers/graphql) answers "Job not found" — it carries no dates
 // either. hubspot.wd1 exists but is internal: every site name, even a bogus one, gets 401
@@ -257,7 +259,8 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "Bitwarden", slug: 'bitwarden', careerUrl: "https://bitwarden.com/careers", platform: 'greenhouse', platformIdentifier: "bitwarden" },
 { name: "LastPass", slug: 'lastpass', careerUrl: "https://www.lastpass.com/about-us/careers", platform: 'greenhouse', platformIdentifier: "lastpass" },
 { name: "Veracode", slug: 'veracode', careerUrl: "https://www.veracode.com/careers", platform: 'greenhouse', platformIdentifier: "veracode" },
-{ name: "Abnormal Security", slug: 'abnormal-security', careerUrl: "https://abnormalsecurity.com/careers", platform: 'greenhouse', platformIdentifier: "abnormalsecurity" },
+// Abnormal Security is now Abnormal AI: Greenhouse 'abnormalsecurity' 404, jobs on Ashby board 'abnormal.ai' (2026-12-06).
+{ name: "Abnormal AI", slug: 'abnormal-security', careerUrl: "https://abnormal.ai/careers", platform: 'ashby', platformIdentifier: "abnormal.ai" },
 { name: "Censys", slug: 'censys', careerUrl: "https://censys.com/careers", platform: 'greenhouse', platformIdentifier: "censys" },
 { name: "Tines", slug: 'tines', careerUrl: "https://www.tines.com/careers", platform: 'greenhouse', platformIdentifier: "tines" },
 { name: "Pie Insurance", slug: 'pie-insurance', careerUrl: "https://pieinsurance.com/careers", platform: 'greenhouse', platformIdentifier: "pieinsurance" },
@@ -352,8 +355,10 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "Charles River Laboratories", slug: 'charles-river-laboratories', careerUrl: "https://jobs.criver.com", platform: 'greenhouse', platformIdentifier: "charles" },
 { name: "Anaplan", slug: 'anaplan', careerUrl: "https://www.anaplan.com/company/careers", platform: 'greenhouse', platformIdentifier: "anaplan" },
 { name: "Sigma Computing", slug: 'sigma-computing', careerUrl: "https://www.sigmacomputing.com/careers", platform: 'greenhouse', platformIdentifier: "sigmacomputing" },
-{ name: "xAI", slug: 'xai', careerUrl: "https://x.ai/careers", platform: 'greenhouse', platformIdentifier: "xai" },
-{ name: "Comet", slug: 'comet', careerUrl: "https://www.comet.com/site/careers", platform: 'greenhouse', platformIdentifier: "comet" },
+// xAI: Greenhouse board 'xai' is gone (404, 2026-12-06); x.ai/careers redirects to spacexsi.com/careers,
+// whose jobs are on the Greenhouse board 'spacex', which the SpaceX entry already covers.
+// Comet: Greenhouse board 'comet' 404 (2026-12-06). Its careers page takes applications by email;
+// the Ashby board 'comet' exists but holds 0 jobs. Re-discover before re-adding.
 { name: "RunPod", slug: 'runpod', careerUrl: "https://www.runpod.io/careers", platform: 'ashby', platformIdentifier: "runpod" },
 { name: "CoreWeave", slug: 'coreweave', careerUrl: "https://www.coreweave.com/careers", platform: 'greenhouse', platformIdentifier: "coreweave" },
 { name: "Tenstorrent", slug: 'tenstorrent', careerUrl: "https://tenstorrent.com/careers", platform: 'greenhouse', platformIdentifier: "tenstorrent" },
@@ -422,7 +427,9 @@ const PRECONFIGURED: CompanyConfig[] = [
 { name: "John Hancock", slug: 'john-hancock', careerUrl: "https://www.johnhancock.com/about-us/careers", platform: 'workday', platformIdentifier: "manulife|wd3|MFCJH_Jobs" },
 { name: "Oracle", slug: 'oracle', careerUrl: "https://careers.oracle.com", platform: 'oracle-orc', platformIdentifier: "eeho.fa.us2.oraclecloud.com|CX_45001" },
 { name: "State Farm", slug: 'state-farm', careerUrl: "https://jobs.statefarm.com/main/jobs", platform: 'icims-jra', platformIdentifier: "jobs.statefarm.com" },
-{ name: "Liberty Mutual", slug: 'liberty-mutual', careerUrl: "https://www.libertymutualgroup.com/careers", platform: 'icims', platformIdentifier: "libertymutual" },
+// Liberty Mutual: the iCIMS portal is behind a "confirm you are human" check (scraper read 0 jobs);
+// its job search is an Eightfold site (230 dated jobs, 2026-12-06).
+{ name: "Liberty Mutual", slug: 'liberty-mutual', careerUrl: "https://jobs.libertymutualgroup.com", platform: 'eightfold', platformIdentifier: "searchjobs.libertymutualgroup.com|libertymutual.com" },
 { name: "Northwestern Mutual", slug: 'northwestern-mutual', careerUrl: "https://careers.northwesternmutual.com", platform: 'icims', platformIdentifier: "northwesternmutual" },
 { name: "AXA", slug: 'axa', careerUrl: "https://www.axa.com/en/careers", platform: 'icims-jra', platformIdentifier: 'careers.axa.com' },
 { name: "KnowBe4", slug: 'knowbe4', careerUrl: "https://www.knowbe4.com/careers", platform: 'greenhouse', platformIdentifier: "knowbe4" },
@@ -869,7 +876,8 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: 'Addepar', slug: 'addepar', careerUrl: 'https://addepar.com/careers', platform: 'greenhouse', platformIdentifier: 'addepar1' },
   { name: 'Temporal', slug: 'temporal', careerUrl: 'https://temporal.io/careers', platform: 'ashby', platformIdentifier: 'temporal' },
   { name: 'Sierra', slug: 'sierra', careerUrl: 'https://sierra.ai/careers', platform: 'ashby', platformIdentifier: 'sierra' },
-  { name: 'Cursor', slug: 'cursor', careerUrl: 'https://cursor.com/careers', platform: 'ashby', platformIdentifier: 'cursor' },
+  // Cursor: Ashby board 'cursor' is gone (404, 2026-12-06) and cursor.com/careers lists
+  // "No open positions at this time" with no ATS behind it. Re-discover before re-adding.
   { name: 'Decagon', slug: 'decagon', careerUrl: 'https://decagon.ai/careers', platform: 'ashby', platformIdentifier: 'decagon' },
   { name: 'Harvey', slug: 'harvey', careerUrl: 'https://www.harvey.ai/careers', platform: 'ashby', platformIdentifier: 'harvey' },
   // batch8 additions (2026-07-17) — every entry probed against the live ATS API AND
@@ -922,7 +930,8 @@ const PRECONFIGURED: CompanyConfig[] = [
   { name: 'Mintlify', slug: 'mintlify', careerUrl: 'https://mintlify.com/careers', platform: 'ashby', platformIdentifier: 'mintlify' },
   { name: 'Browserbase', slug: 'browserbase', careerUrl: 'https://www.browserbase.com/careers', platform: 'greenhouse', platformIdentifier: 'browserbaseinc' },
   { name: 'OpenEvidence', slug: 'openevidence', careerUrl: 'https://www.openevidence.com/careers', platform: 'ashby', platformIdentifier: 'openevidence' },
-  { name: 'Chroma', slug: 'chroma', careerUrl: 'https://www.trychroma.com/careers', platform: 'ashby', platformIdentifier: 'trychroma' },
+  // Chroma: Ashby board 'trychroma' is gone (404, 2026-12-06); roles are listed on trychroma.com/careers
+  // with no dates and applications go by email, so there is no board to read.
   // batch9 additions (2026-07-18) — US IT/software, health insurance, and trading firms.
   // Every entry probed against the live ATS API and confirmed to return jobs.
   // Trading / market-making / exchanges

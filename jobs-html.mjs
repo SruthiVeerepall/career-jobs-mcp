@@ -36,6 +36,10 @@ export function toPageJobs(jobs) {
       // Counts only: the skill lists themselves stay off the page, like the sheet.
       jdHit: j.jdMatchedSkills?.length ?? 0,
       jdOf: (j.jdMatchedSkills?.length ?? 0) + (j.jdMissingSkills?.length ?? 0),
+      // Minimum years of experience the description asks for (null = not stated), and the
+      // sentence it was read from, shown as the tag's tooltip.
+      yrs: typeof j.yearsRequired === 'number' ? j.yearsRequired : null,
+      yrsWhy: typeof j.yearsRequired === 'number' && j.yearsEvidence ? j.yearsEvidence.slice(0, 170) : undefined,
       platform: j.platform,
       url: j.url || '',
       // Where ⚡ Auto apply goes: the form itself, a board job's posting on the employer's site, or ''.

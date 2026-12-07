@@ -6,6 +6,7 @@ import { extractResumeText, type ResumeInput } from './extract-text.js';
 import { JOB_BOARDS, matchJobs, type MatchStats } from './match-jobs.js';
 import { matchDescription } from './jd-match.js';
 import { screenRequirements } from '../utils/requirement-screen.js';
+import { requiredYears } from '../utils/experience-requirement.js';
 
 /** Default freshness window, per CLAUDE.md rule #1. */
 export const DEFAULT_WINDOW_DAYS = 3;
@@ -18,6 +19,9 @@ export interface ResumeSearchOptions extends ResumeInput, BuildProfileOptions {
   remoteOnly?: boolean;
   /** Max matches returned. */
   limit?: number;
+  /** Drop jobs whose description asks for more years of experience than this. Jobs that
+   *  state no number (or whose description could not be read) are kept. Default: no limit. */
+  maxYearsRequired?: number;
   concurrency?: number;
   /** Skip the cache and re-scrape everything. */
   forceRefresh?: boolean;
@@ -98,6 +102,10 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
   const screened = await screenRequirements(candidates, (m) => sources.get(m)!, {
     stopAfter: options.limit,
     onProgress: options.onDescriptionProgress,
+    accept:
+      options.maxYearsRequired === undefined
+        ? undefined
+        : (_m, description) => (requiredYears(description).years ?? 0) <= options.maxYearsRequired!,
   });
   const matches = screened.kept;
   for (const m of matches) {
@@ -106,7 +114,11 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
     m.jdMatchStatus = jd.status;
     m.jdMatchedSkills = jd.matchedSkills;
     m.jdMissingSkills = jd.missingSkills;
+    const asked = requiredYears(screened.descriptions.get(m));
+    m.yearsRequired = asked.years;
+    m.yearsEvidence = asked.evidence;
   }
+  stats.droppedByYears = screened.rejected.length;
   stats.droppedByRequirement = screened.blocked.length;
   stats.requirementUnverified = screened.unverified;
   stats.matched = matches.length;

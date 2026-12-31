@@ -5,9 +5,9 @@
 //
 // Usage: node discover-companies-browser.mjs companies-batch2.txt
 import { promises as fs } from 'node:fs';
-import puppeteer from 'puppeteer';
 import axios from 'axios';
 import { SCRAPED_PLATFORMS, closeSharedBrowser, detectScraped, hostPlatformSignals, scrapeCheck } from './discover-shared.mjs';
+import { getBrowser } from './dist/utils/browser.js';
 
 const inputFile = process.argv[2] || 'companies-batch2.txt';
 const outBase = inputFile.replace(/\.txt$/, '');
@@ -92,12 +92,8 @@ async function verify(platform, identifier) {
   return false;
 }
 
-const launch = () => puppeteer.launch({
-  headless: 'new',
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
-});
-
-async function probe(browser, company) {
+async function probe(company) {
+  const browser = await getBrowser();
   const page = await browser.newPage();
   const hits = new Set();
   const others = new Set();
@@ -180,32 +176,29 @@ const CONCURRENCY = 4;
 const results = [];
 let idx = 0, done = 0;
 
-// Each worker owns a browser. A hostile career site can take the whole browser
-// down with a protocol error, so a dead browser is relaunched rather than
-// aborting the run and losing every result gathered so far.
-await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-  let browser = await launch();
-  while (idx < targets.length) {
-    const c = targets[idx++];
-    let r;
-    try {
-      r = await probe(browser, c);
-    } catch (e) {
-      try { await browser.close(); } catch { /* already gone */ }
-      browser = await launch();
-      r = { ...c, error: 'browser-crash:' + (e.message || '').slice(0, 60) };
+try {
+  await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+    while (idx < targets.length) {
+      const c = targets[idx++];
+      let r;
+      try {
+        r = await probe(c);
+      } catch (e) {
+        r = { ...c, error: 'browser-crash:' + (e.message || '').slice(0, 60) };
+      }
+      results.push(r);
+      done++;
+      const found = r.verified ? `✓ ${r.platform}:${r.identifier}${r.jobs !== undefined ? ` (${r.jobs} jobs, ${r.us} US)` : ''}` : '✗ ' + r.error;
+      console.log(`${String(done).padStart(3)}/${targets.length} ${c.name.padEnd(32)} ${found}`);
+      if (done % 10 === 0) {
+        await fs.writeFile(`discovered-browser-${outBase}.json`,
+          JSON.stringify({ verified: results.filter(x => x.verified), failed: results.filter(x => !x.verified) }, null, 2));
+      }
     }
-    results.push(r);
-    done++;
-    const found = r.verified ? `✓ ${r.platform}:${r.identifier}${r.jobs !== undefined ? ` (${r.jobs} jobs, ${r.us} US)` : ''}` : '✗ ' + r.error;
-    console.log(`${String(done).padStart(3)}/${targets.length} ${c.name.padEnd(32)} ${found}`);
-    if (done % 10 === 0) {
-      await fs.writeFile(`discovered-browser-${outBase}.json`,
-        JSON.stringify({ verified: results.filter(x => x.verified), failed: results.filter(x => !x.verified) }, null, 2));
-    }
-  }
-  await browser.close().catch(() => {});
-}));
+  }));
+} finally {
+  await closeSharedBrowser();
+}
 
 const verified = results.filter(r => r.verified);
 console.log(`\n=== browser pass: ${verified.length} newly verified / ${results.length} tried ===`);
@@ -221,5 +214,4 @@ if (verified.length) {
   await fs.writeFile(`discovered-${outBase}.json`, JSON.stringify(prior, null, 2));
   console.log(`Added ${verified.length} to discovered-${outBase}.json`);
 }
-await closeSharedBrowser();
 process.exit(0);

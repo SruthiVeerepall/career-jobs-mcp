@@ -20,14 +20,32 @@ test('jobquest://refresh links accept only the four board windows', () => {
 
 test('saved outputs rebuild the full export command with only the window changed', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jq-')), 'outputs.json');
-  saveOutputs({ resumePath: 'C:/r.docx', xlsx: 'C:/jobs.xlsx', page: 'C:/job-quest.html', minJdMatch: 40, publish: true }, file);
+  saveOutputs({
+    resumePath: 'C:/r.docx', xlsx: 'C:/jobs.xlsx', page: 'C:/job-quest.html', minJdMatch: 40,
+    publishUrl: 'https://example.com/artifact', publish: true,
+  }, file);
   const o = loadOutputs(file);
+  assert.equal(o.publishUrl, undefined);
+  assert.equal(o.publish, undefined);
   assert.deepEqual(exportArgs(o, 7), [
     '--resume', path.resolve('C:/r.docx'), '--days', '7', '--out', path.resolve('C:/jobs.xlsx'),
     '--page', path.resolve('C:/job-quest.html'), '--min-jd-match', '40',
   ]);
-  assert.ok(exportArgs({ ...o, publish: false }, 1).includes('--no-publish'));
   assert.throws(() => exportArgs(null, 3), /Run the daily export once/);
+});
+
+test('legacy saved publish settings are ignored when refreshing', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jq-')), 'outputs.json');
+  const saved = saveOutputs({ resumePath: 'C:/r.docx', page: 'C:/job-quest.html' }, file);
+  fs.writeFileSync(file, JSON.stringify({
+    ...saved, publishUrl: 'https://example.com/artifact', publish: false,
+  }));
+  const outputs = loadOutputs(file);
+  assert.equal(outputs.publishUrl, undefined);
+  assert.equal(outputs.publish, undefined);
+  assert.deepEqual(exportArgs(outputs, 3), [
+    '--resume', path.resolve('C:/r.docx'), '--days', '3', '--page', path.resolve('C:/job-quest.html'),
+  ]);
 });
 
 test('ticks in an existing sheet are read back by apply URL', async () => {

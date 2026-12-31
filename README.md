@@ -33,7 +33,7 @@ Use it from Claude (as an [MCP](https://modelcontextprotocol.io/) server) or fro
 - **Scores each job with a JD Match %.** See [How JD Match works](#how-jd-match-works).
 - **Shows the years of experience each job asks for**, read from its description, so you can
   filter out "8+ years" or "10+ years" jobs. See [Years of experience](#years-of-experience).
-- **Exports** to an Excel sheet and the Job Quest Board, with Applied? ticks, a daily goal and a
+- **Exports** to an Excel sheet and a local Job Quest page, with Applied? ticks, a daily goal and a
   streak.
 - **Auto-fills applications** on Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling.
 
@@ -59,7 +59,7 @@ node find-jobs-for-resume.mjs --resume "<path to résumé>" --profile-only
 node auto-apply.mjs --setup                              # LinkedIn, work authorization, sponsorship, pronouns, EEO
 node install-auto-apply.mjs --resume "<path to résumé>"  # Windows: makes the ⚡ and ↻ links clickable
 
-# Every day: sheet + page in one run
+# Every day: sheet + local Job Quest page
 node export-jobs-xlsx.mjs --resume "<path to résumé>" --today --out jobs.xlsx --page job-quest.html
 
 # Any time: rerun for a different window
@@ -138,7 +138,7 @@ experience with Java"). Nothing is dropped by default; the number is shown so yo
 
 ```bash
 node export-jobs-xlsx.mjs --resume <path>                                               # sheet only (job-results.xlsx)
-node export-jobs-xlsx.mjs --resume <path> --today --out jobs.xlsx --page job-quest.html # sheet + page, published
+node export-jobs-xlsx.mjs --resume <path> --today --out jobs.xlsx --page job-quest.html # sheet + local page
 node export-jobs-xlsx.mjs --resume <path> --html --out job-quest.html                   # page only
 ```
 
@@ -146,31 +146,24 @@ node export-jobs-xlsx.mjs --resume <path> --html --out job-quest.html           
 |---|---|
 | `--resume <path>` | Match to this résumé and add **JD Match %** |
 | `--today` / `--week` / `--month` / `--days <n>` | Window: 24h, 7, 30 or 1–30 days (default 3) |
-| `--out <path>` | Sheet path (or the page path with `--html` / `--artifact`) |
+| `--out <path>` | Sheet path (or the page path with `--html`) |
 | `--min-jd-match <n>` | Drop jobs below n% match (unscored jobs are kept) |
-| `--page <path>` | Also write the Job Quest page, then publish it |
-| `--no-publish` | Write the page but don't publish |
-| `--publish-url <url>` | Publish to this board (default `$JOB_QUEST_URL`) |
+| `--page <path>` | Also write a standalone local Job Quest page |
 | `--local-page <path>` | Also write a standalone copy of the page to open from disk |
-| `--html` / `--artifact` | Write only the page (standalone / publish-ready) |
+| `--html` | Write only a standalone local page |
 
 - **The sheet** has an **Applied?** checkbox per job (Excel 365; other apps show TRUE/FALSE), a
   **Years Req.** column, a running total, **Apply** and **⚡ Auto apply** links, and **↻ Today / 3 days / Week / Month**
   refresh links.
 - **The Job Quest Board** shows the same jobs with a daily goal, a streak, top picks by JD match,
-  **Experience asked** filter chips and Applied ticks. On claude.ai your ticks are saved to your account; opened from disk, they
-  are saved in that browser.
-- **Publishing** to claude.ai is done by a short unattended Claude Code session
-  (`publish-job-page.mjs`), so it needs a recent Claude Code (the VS Code extension's bundled
-  copy works). A failed publish never stops the export; retry with
-  `node publish-job-page.mjs <page.html>`. New users: publish your page once from Claude Code to
-  get your own board link, then set `JOB_QUEST_URL` to it (or keep using `--no-publish`).
+  **Experience asked** filter chips and Applied ticks. Open the generated HTML file in a browser;
+  ticks and the daily goal are saved in that browser.
 
 ### Refresh
 
 A `--resume … --page …` run remembers where it wrote (in the git-ignored
 `job-quest-outputs.json`). After that, choosing a window reruns the same export and updates the
-sheet, the page files and the board together.
+sheet and local page files.
 
 | Where | How |
 |---|---|
@@ -310,7 +303,7 @@ Engineer roles at Stripe and Netflix"*.
 | `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `maxYearsRequired`, `format`) |
 | `parseResume` | Show what was read from a résumé, without searching |
 | `autoApplyJob` | Fill a Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR or Rippling application in Chrome (`applyUrl`, `resumePath`); never submits. A board job page is first looked up on the employer's own job site (`via`; `notFilled` says why when there is no match). Workday: returns `waitingForSignIn` / `followsSteps` and fills each step as it opens |
-| `refreshJobQuest` | Rerun the daily export for 1, 3, 7 or 30 days and update every output |
+| `refreshJobQuest` | Rerun the daily export for 1, 3, 7 or 30 days and update the sheet and local page |
 | `searchCompanyJobs` | Search one company (`companyName`, `jobTitle`, `postedSince`…) |
 | `searchMultipleCompanies` | Search a list of companies at once |
 | `getJobDetails` | Full description of a cached job |
@@ -333,7 +326,6 @@ Optional `.env` (copy `.env.example`):
 | `RATE_LIMIT_PER_HOST_MS` | `2000` | Delay between requests to one host |
 | `MAX_RETRIES` | `3` | Retries per request |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
-| `JOB_QUEST_URL` | — | Your Job Quest Board link for publishing |
 
 ### Maintaining the company list
 
@@ -354,7 +346,9 @@ order:
    that company.
 4. `merge-registry.mjs`: adds them to the registry, skipping any board already registered.
 
-Run `npm run build` first; steps 2 to 4 use the compiled scrapers.
+Run `npm run build` first; steps 2 to 4 use the compiled scrapers. The HTTP discovery pass
+identifies as `career-jobs-mcp/0.1`; the browser pass reuses the shared Chrome and closes it
+when the run ends.
 
 ### Project structure
 
@@ -368,7 +362,6 @@ src/
 templates/job-quest.html  the Job Quest Board page
 find-jobs-for-resume.mjs  résumé search (CLI)
 export-jobs-xlsx.mjs      Excel sheet + page (with xlsx-checkboxes.mjs, jobs-html.mjs, excel-session.mjs)
-publish-job-page.mjs      publish the page to claude.ai
 refresh-job-quest.mjs     rerun the daily export (with job-quest-outputs.mjs)
 auto-apply.mjs            auto apply CLI and --setup
 install-auto-apply.mjs    register jobquest:// links (jobquest-link.mjs handles clicks)

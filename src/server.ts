@@ -47,10 +47,10 @@ export async function startServer(): Promise<void> {
     }),
   );
 
-  // Not read-only: it rewrites the user's Excel sheet and pages and republishes the board.
+  // Not read-only: it rewrites the user's Excel sheet and local pages.
   server.tool(
     'refreshJobQuest',
-    'Rerun the last daily Job Quest export (saved by `export-jobs-xlsx.mjs --resume … --page …`) for a new posting window, in the background, so EVERY output updates: the Excel sheet (ticks kept; reopened if it was open in Excel), the Job Quest page files, and the published Job Quest Board. Returns at once with status "started" or "queued".',
+    'Rerun the last daily Job Quest export (saved by `export-jobs-xlsx.mjs --resume … --page …`) for a new posting window, in the background, updating the Excel sheet (ticks kept; reopened if it was open in Excel) and local Job Quest page files. Returns at once with status "started" or "queued".',
     refreshJobQuestSchema,
     { title: 'Refresh the Job Quest outputs', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     async (args) => ({

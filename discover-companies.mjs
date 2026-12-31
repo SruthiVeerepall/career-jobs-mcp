@@ -24,7 +24,7 @@ function get(url, opts = {}, redirects = 0) {
       port: parsed.port || (parsed.protocol === 'http:' ? 80 : 443),
       path: parsed.pathname + parsed.search,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'User-Agent': 'career-jobs-mcp/0.1',
         'Accept': '*/*',
         ...(opts.headers || {}),
       },

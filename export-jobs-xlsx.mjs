@@ -22,12 +22,9 @@
  * Drop weak fits:                   --min-jd-match <percent>   (unscorable jobs are kept)
  *
  * Web page ("Job Quest Board", templates/job-quest.html):
- *   --page <path>   ALSO write the publish-ready page in the same run (workbook + page), then
- *                   publish it to the Job Quest Board via publish-job-page.mjs
- *                   (--no-publish to skip; --publish-url <url> for a different artifact)
- *   --html          write ONLY the page, as a standalone file to open in a browser
- *   --artifact      write ONLY the page, publish-ready (no document skeleton)
- *   --local-page <path>  with --page: ALSO write a standalone copy to open from disk
+ *   --page <path>   ALSO write a standalone page in the same run (workbook + page)
+ *   --html          write ONLY the standalone page to open in a browser
+ *   --local-page <path>  with --page: ALSO write a second standalone copy
  *
  * A --resume --page run remembers its outputs in job-quest-outputs.json, so the sheet's refresh links
  * and `node refresh-job-quest.mjs --days n` rewrite
@@ -38,7 +35,6 @@ import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { addCheckboxes } from './xlsx-checkboxes.mjs';
 import { writeJobsHtml } from './jobs-html.mjs';
-import { publishJobPage, DEFAULT_URL } from './publish-job-page.mjs';
 import { companyRegistry } from './dist/scrapers/company-registry.js';
 import { scrapeMany } from './dist/scrapers/orchestrator.js';
 import { OVER_5YR, CLEARANCE, isUSJob, matchesProfile, resumeScore } from './dist/utils/job-filters.js';
@@ -79,12 +75,17 @@ const WINDOW_LABEL = WINDOW_DAYS === 1 ? '24 hours' : `${WINDOW_DAYS} days`;
 const API_SINCE = WINDOW_DAYS <= 1 ? 'today' : WINDOW_DAYS <= 7 ? 'week' : 'month';
 const CONCURRENCY = Number(process.env.SCRAPE_CONCURRENCY ?? 24);
 
-// --html writes the Job Quest web page instead of the workbook; --artifact writes the same
-// page without the document skeleton, ready to publish as a claude.ai artifact.
-const HTML = process.argv.includes('--html') || process.argv.includes('--artifact');
+// --html writes the standalone Job Quest web page instead of the workbook.
+const HTML = process.argv.includes('--html');
 const OUT = flagValue('out') ?? (HTML ? 'job-results.html' : 'job-results.xlsx');
-// --page <path> writes the workbook AND the publish-ready Job Quest page in one run.
+// --page <path> writes the workbook AND a standalone Job Quest page in one run.
 const PAGE = flagValue('page');
+const REMOVED_PUBLISH_FLAGS = ['--artifact', '--no-publish', '--publish-url'];
+const removedFlag = REMOVED_PUBLISH_FLAGS.find((flag) => process.argv.includes(flag));
+if (removedFlag) {
+  console.error(`${removedFlag} has been removed; use --page <path> or --html --out <path> to write a local page.`);
+  process.exit(1);
+}
 if (process.argv.includes('--page') && !PAGE) {
   console.error('--page needs a file path, e.g. --page job-quest.html');
   process.exit(1);
@@ -336,7 +337,7 @@ async function run() {
     resumePath: RESUME ? path.resolve(RESUME) : undefined,
   };
   if (HTML) {
-    await writeJobsHtml(OUT, jobs, { ...pageMeta, standalone: !process.argv.includes('--artifact') });
+    await writeJobsHtml(OUT, jobs, pageMeta);
     const fromCompanies = jobs.filter(j => j.source !== 'job-board').length;
     console.log(`\nDone. ${OUT}`);
     console.log(`  ${jobs.length} jobs: ${fromCompanies} from company career sites (listed first), ${jobs.length - fromCompanies} from job boards`);
@@ -464,13 +465,13 @@ async function run() {
     label.font = { bold: true, color: { argb: 'FF059669' } };
   }
 
-  // Refresh links: rerun this export for another window and update every output (this sheet,
-  // the pages, the published board). jobquest:// links; needs `node install-auto-apply.mjs`.
+  // Refresh links: rerun this export for another window and update this sheet and its pages.
+  // jobquest:// links; needs `node install-auto-apply.mjs`.
   const refreshRowNum = totalRowNum + 2;
   {
     const r = ws.getRow(refreshRowNum);
     const label = r.getCell('title');
-    label.value = 'Run a new search (updates this sheet, the page and the board):';
+    label.value = 'Run a new search (updates this sheet and the page):';
     label.font = { bold: true, color: { argb: 'FF4F46E5' } };
     [['company', 'Today', 1], ['source', '3 days', 3], ['location', 'Week', 7], ['posted', 'Month', 30]].forEach(([key, text, days]) => {
       const c = r.getCell(key);
@@ -496,7 +497,7 @@ async function run() {
     if (jobs.length > 0) await addCheckboxes(OUT, 2, lastRow);
   } catch (err) {
     if (!['EBUSY', 'EPERM', 'EACCES'].includes(err.code)) throw err;
-    // Excel would not let go of it: still update the pages and the board.
+    // Excel would not let go of it: still update the pages.
     wroteSheet = false;
     console.error(`\n  Could not update ${OUT}: it is open in Excel (${err.code}). Close it and run the refresh again.`);
   }
@@ -523,25 +524,18 @@ async function run() {
   console.log(`  Tick the "Applied?" checkbox to mark a job done; the row greys out and row ${totalRowNum} counts your applications.`);
 
   if (PAGE) {
-    // Publish-ready form (no document skeleton): what Claude publishes to the Job Quest Board.
-    await writeJobsHtml(PAGE, jobs, { ...pageMeta, standalone: false });
+    await writeJobsHtml(PAGE, jobs, pageMeta);
     console.log(`\nJob Quest page: ${PAGE}`);
     if (LOCAL_PAGE) {
-      await writeJobsHtml(LOCAL_PAGE, jobs, { ...pageMeta, standalone: true });
+      await writeJobsHtml(LOCAL_PAGE, jobs, pageMeta);
       console.log(`Local page (open in a browser): ${LOCAL_PAGE}`);
     }
     if (RESUME) {
       // Remember every output, so a refresh from any button or link updates all of them.
       saveOutputs({
         resumePath: RESUME, xlsx: OUT, page: PAGE, localPage: LOCAL_PAGE,
-        publishUrl: flagValue('publish-url'), minJdMatch: MIN_JD_MATCH,
-        publish: !process.argv.includes('--no-publish'),
+        minJdMatch: MIN_JD_MATCH,
       });
-    }
-    if (process.argv.includes('--no-publish')) {
-      console.log(`  Not published (--no-publish). Publish later with: node publish-job-page.mjs "${PAGE}"`);
-    } else {
-      await publishJobPage(PAGE, flagValue('publish-url') ?? DEFAULT_URL);
     }
   }
 }

@@ -1876,6 +1876,26 @@ const PRECONFIGURED: CompanyConfig[] = [
   // ── taleo ──
   { name: "Equitable", slug: 'equitable', careerUrl: "https://equitable.com/about-us/careers", platform: 'taleo', platformIdentifier: "equitable.taleo.net|eqh_1" },
 
+
+  // ── Auto-discovered (2026-12-30; verified against the live board) ─────
+  // ── oracle-orc ──
+  { name: "Northwell Health", slug: 'northwell-health', careerUrl: "https://jobs.northwell.edu/", platform: 'oracle-orc', platformIdentifier: "eppr.fa.us2.oraclecloud.com|CX_2" },
+  { name: "Tenet Healthcare", slug: 'tenet-healthcare', careerUrl: "https://jobs.tenethealth.com/", platform: 'oracle-orc', platformIdentifier: "eodr.fa.us2.oraclecloud.com|CX_1001" },
+  { name: "Providence", slug: 'providence', careerUrl: "https://providence.jobs/", platform: 'oracle-orc', platformIdentifier: "evac.fa.us2.oraclecloud.com|CX_1" },
+  { name: "Waste Management", slug: 'waste-management', careerUrl: "https://careers.wm.com/", platform: 'oracle-orc', platformIdentifier: "emcm.fa.us2.oraclecloud.com|CX_1011" },
+  { name: "AutoZone", slug: 'autozone', careerUrl: "https://careers.autozone.com/", platform: 'oracle-orc', platformIdentifier: "egud.fa.us2.oraclecloud.com|CX_1" },
+  { name: "Dollar General", slug: 'dollar-general', careerUrl: "https://careers.dollargeneral.com/", platform: 'oracle-orc', platformIdentifier: "ibxwjb.fa.ocs.oraclecloud.com|CX_1" },
+  // ── phenom ──
+  { name: "Sutter Health", slug: 'sutter-health', careerUrl: "https://jobs.sutterhealth.org/", platform: 'phenom', platformIdentifier: "jobs.sutterhealth.org" },
+  { name: "Baylor Scott & White Health", slug: 'baylor-scott-white-health', careerUrl: "https://jobs.bswhealth.com/", platform: 'phenom', platformIdentifier: "jobs.bswhealth.com" },
+  // ── successfactors ──
+  { name: "Wyndham Hotels & Resorts", slug: 'wyndham-hotels-resorts', careerUrl: "https://careers.wyndhamhotels.com/", platform: 'successfactors', platformIdentifier: "careers.wyndhamhotels.com" },
+  { name: "Cintas", slug: 'cintas', careerUrl: "https://careers.cintas.com/", platform: 'successfactors', platformIdentifier: "careers.cintas.com" },
+  { name: "XPO", slug: 'xpo', careerUrl: "https://jobs.xpo.com/", platform: 'successfactors', platformIdentifier: "jobs.xpo.com" },
+  // ── radancy ──
+  { name: "CommonSpirit Health", slug: 'commonspirit-health', careerUrl: "https://www.commonspirit.careers/", platform: 'radancy', platformIdentifier: "www.commonspirit.careers" },
+  { name: "Walgreens", slug: 'walgreens', careerUrl: "https://jobs.walgreens.com/", platform: 'radancy', platformIdentifier: "jobs.walgreens.com" },
+
   // Job-board sources (2026-07-17) — cross-company boards; each returns direct apply
   // links with the real hiring company as companyName. Batch scripts show these as
   // "{Employer} (via {Board})". Indeed/ZipRecruiter/Glassdoor/Monster/CareerBuilder

@@ -1,6 +1,6 @@
 /**
- * refresh-job-quest.mjs: rerun the last daily export for a new window and update EVERY output
- * it wrote: the Excel sheet, the Job Quest page(s), and the published Job Quest Board.
+ * refresh-job-quest.mjs: rerun the last daily export for a new window and update its Excel
+ * sheet and local Job Quest page(s).
  *
  *   node refresh-job-quest.mjs --days 7          # 1 | 3 | 7 | 30; progress in this console
  *   node refresh-job-quest.mjs --days 7 --detach # start in the background, log to data/refresh.log
@@ -77,7 +77,6 @@ export async function runRefresh(days) {
       console.log(`\n=== Refreshing every output for the last ${next === 1 ? '24 hours' : `${next} days`} ===`);
       console.log(`  Excel: ${outputs.xlsx ?? '(none)'}`);
       console.log(`  Page:  ${outputs.page ?? '(none)'}${outputs.localPage ? `\n  Local: ${outputs.localPage}` : ''}`);
-      console.log(`  Board: ${outputs.publish === false ? 'not published (--no-publish)' : outputs.publishUrl ?? 'the Job Quest Board'}`);
       code = await runExport(outputs, next);
       next = 0;
       try { next = Number(fs.readFileSync(PENDING, 'utf8')); fs.unlinkSync(PENDING); } catch { /* nothing queued */ }
@@ -86,7 +85,7 @@ export async function runRefresh(days) {
   } finally {
     try { fs.unlinkSync(LOCK); } catch { /* already gone */ }
   }
-  console.log(code === 0 ? '\nRefresh done. Reload the board or page to see the new list.' : `\nRefresh failed (exit ${code}).`);
+  console.log(code === 0 ? '\nRefresh done. Reload the local page to see the new list.' : `\nRefresh failed (exit ${code}).`);
   return code;
 }
 

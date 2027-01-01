@@ -15,8 +15,8 @@ export type RefreshJobQuestArgs = { postedWithinDays: 1 | 3 | 7 | 30 };
 
 /**
  * Rerun the last daily export for a new window, in the background, updating every output it
- * wrote: the Excel sheet, the Job Quest page(s) and the published board. Returns immediately;
- * the run takes from seconds (warm cache) to a few minutes plus ~30s to publish.
+ * wrote: the Excel sheet and local Job Quest page(s). Returns immediately; the run takes from
+ * seconds (warm cache) to a few minutes.
  */
 export async function refreshJobQuest(args: RefreshJobQuestArgs) {
   const mod = await import(pathToFileURL(path.join(ROOT, 'refresh-job-quest.mjs')).href);
@@ -28,10 +28,9 @@ export async function refreshJobQuest(args: RefreshJobQuestArgs) {
     excel: r.outputs.xlsx ?? null,
     page: r.outputs.page ?? null,
     localPage: r.outputs.localPage ?? null,
-    publishes: r.outputs.publish !== false,
     log: r.log,
     message: r.status === 'queued'
       ? `A refresh (${r.runningDays} days) is running; the ${label} refresh runs right after it.`
-      : `Updating the Excel sheet, the page and the board for the last ${label} in the background. Usually 1–3 minutes, then about 30s to publish.`,
+      : `Updating the Excel sheet and local page files for the last ${label} in the background. Usually 1–3 minutes.`,
   };
 }

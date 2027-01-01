@@ -1,7 +1,6 @@
 /**
  * Writes the "Job Quest Board" web page: templates/job-quest.html with this run's jobs
- * embedded as JSON. Used by `export-jobs-xlsx.mjs --html` (a page to open in a browser)
- * and `--artifact` (the same page without a document skeleton, to publish on claude.ai).
+ * embedded as JSON. Used by `export-jobs-xlsx.mjs --html` and `--page`.
  *
  * The page keys each "Applied" tick by the job's apply URL, so ticks carry over to the next
  * run's page wherever the same opening appears again.
@@ -12,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 
 const TEMPLATE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'templates', 'job-quest.html');
 
-// The same minimal skeleton claude.ai wraps a published page in, for opening the file locally.
 const HEAD = '<!doctype html><html><head><meta charset=utf8>'
   + '<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
   + '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
@@ -57,7 +55,7 @@ export function renderJobsHtml(jobs, meta = {}) {
   // `<` escaped so no job text can close the <script> it is embedded in.
   const json = JSON.stringify(payload).replace(/</g, '\u003c').replace(/\u2028/g, '\u2028').replace(/\u2029/g, '\u2029');
   const page = template.replace('__JOB_DATA__', () => json);
-  return meta.standalone === false ? page : `${HEAD}${page}</body></html>\n`;
+  return `${HEAD}${page}</body></html>\n`;
 }
 
 export async function writeJobsHtml(file, jobs, meta) {

@@ -191,16 +191,15 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
 |---|---|
 | `node find-java-24h.mjs` (`--today`/`--week`) | Fallback-profile search across all companies and boards |
 | `node export-jobs-xlsx.mjs` | Same search → `job-results.xlsx`: Applied? checkboxes (`xlsx-checkboxes.mjs`), Years Req. column, total, Apply / Auto Apply links, ↻ refresh links. Flags: `--resume`, `--today`/`--week`/`--month`/`--days n`, `--out`, `--min-jd-match n` |
-| `… --page <path>` | Also write the Job Quest page and publish it (`--no-publish`, `--publish-url`, `--local-page <path>` for a standalone copy) |
-| `… --html` / `--artifact` | Write only the page (standalone / publish-ready) |
-| `node refresh-job-quest.mjs --days 1\|3\|7\|30` | Rerun the last `--resume --page` export for a new window, updating sheet, pages and board. `--detach`, `--status` |
-| `node publish-job-page.mjs <page>` | Publish a page to the board (retry after a failed auto-publish) |
+| `… --page <path>` | Also write a standalone local Job Quest page (`--local-page <path>` for a second copy) |
+| `… --html` | Write only a standalone local page |
+| `node refresh-job-quest.mjs --days 1\|3\|7\|30` | Rerun the last `--resume --page` export for a new window, updating the sheet and local pages. `--detach`, `--status` |
 | `node auto-apply.mjs --resume <path> <job url>` | Fill one application in a visible Chrome; never submits (Workday: waits for sign-in, then fills each step as it opens). A board job URL (LinkedIn, BuiltIn…) is looked up on the employer's own job site first (never signs in to the board). `--show-data`, `--link <jobquest://…>` |
 | `node auto-apply.mjs --setup` / `--set key=value` | Save one-time answers (LinkedIn, authorization, sponsorship, pronouns, EEO) |
 | `node install-auto-apply.mjs --resume <path>` | Register `jobquest://` links (Windows, HKCU) → `jobquest-link.mjs`. `--status`, `--uninstall`. Re-run after moving the repo or Node |
 | `node probe-registry.mjs` (`--dry-run`, `--platform X`) | Health-check the registry; removes only definitive 404s |
 | `node repair-uncertain.mjs`, `repair-uncertain-tenants.mjs`, `repair-uncertain-browser2.mjs` | Find replacement identifiers for *uncertain* entries (never delete) |
-| `node discover-companies.mjs`, `discover-companies-browser.mjs`, `validate-discovered.mjs`, `merge-registry.mjs` `<file.txt>` | Add companies, in that order (see Registry). `discover-shared.mjs` holds the scraped-platform detection and the scrape check they share |
+| `node discover-companies.mjs`, `discover-companies-browser.mjs`, `validate-discovered.mjs`, `merge-registry.mjs` `<file.txt>` | Add companies, in that order (see Registry). The HTTP pass uses `career-jobs-mcp/0.1`; the browser pass reuses and closes the shared Chrome. `discover-shared.mjs` holds the scraped-platform detection and scrape check |
 | `node get-5-companies.mjs`, `deloitte-scrape.mjs`, `fetch-sap-infosys.mjs` | Special scrapers for SAP, Deloitte and similar |
 
 ---
@@ -209,19 +208,11 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
 
 - Daily command: `node export-jobs-xlsx.mjs --resume "<path to résumé>" --today --out "<Desktop>\jobs.xlsx" --page "<Desktop>\job-quest.html"`.
   The real paths are in `job-quest-outputs.json` (`node refresh-job-quest.mjs --status`).
-- **Publishing** runs unattended Claude Code (`claude -p`, Artifact + Read tools only) to the
-  existing board (`DEFAULT_URL` in `publish-job-page.mjs`, or `$JOB_QUEST_URL`). It needs a Claude
-  Code build that has the Artifact tool (`findClaudeBinary()`: `$CLAUDE_BIN`, then the VS Code
-  extension's bundled binary, then PATH) and `CLAUDE_CODE_ENTRYPOINT=claude-vscode`, which
-  `publishJobPage()` sets. A failed publish never fails the export.
-- **Publishing by hand:** publish to that same URL (never a new artifact) and omit
-  `capabilities` so the stored set carries over. If you must restate it, it is
-  `{db:{}, user:{}, mcp:{servers:[{server:'host:career-jobs', tools:['autoApplyJob']}]}}`.
-- Applied ticks, streak and goal live in the viewer's private db (`data/users/<id>/`, keyed by a
-  hash of the apply URL), so republishing never resets them. Don't change that hash.
+- Job Quest pages are standalone local HTML files. Applied ticks and the daily goal are stored in
+  the browser that opens the page.
 - The desktop app's `claude_desktop_config.json` entry **must set `env.CACHE_DB_PATH`**,
   because the app starts the server in `C:\Windows\System32`.
-- **Refresh:** every `--resume --page` run saves its outputs to `job-quest-outputs.json`
+- **Refresh:** every `--resume --page` run saves its local outputs to `job-quest-outputs.json`
   (`$JOB_QUEST_OUTPUTS_PATH` overrides; set it in tests). One run at a time
   (`data/refresh.lock`, latest queued window wins). Sheet ticks are kept by apply URL; a sheet
   open in Excel is saved, closed and reopened over COM (`excel-session.mjs`, path passed via

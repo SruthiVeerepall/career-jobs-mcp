@@ -3,7 +3,7 @@
  * anywhere (a board button, an Excel link, the terminal) updates every one of those places.
  *
  * Every `export-jobs-xlsx.mjs --resume … --page …` run saves its outputs here:
- *   { resumePath, xlsx, page, localPage?, publishUrl?, minJdMatch?, savedAt }
+ * { resumePath, xlsx, page, localPage?, minJdMatch?, savedAt }
  * in job-quest-outputs.json at the project root (git-ignored). refresh-job-quest.mjs reads it
  * back and reruns that export with only the window changed.
  *
@@ -18,7 +18,14 @@ export const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const OUTPUTS_PATH = process.env.JOB_QUEST_OUTPUTS_PATH ?? path.join(ROOT, 'job-quest-outputs.json');
 
 export function loadOutputs(file = OUTPUTS_PATH) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return null;
+    const { resumePath, xlsx, page, localPage, minJdMatch, savedAt } = saved;
+    return { resumePath, xlsx, page, localPage, minJdMatch, savedAt };
+  } catch {
+    return null;
+  }
 }
 
 export function saveOutputs(outputs, file = OUTPUTS_PATH) {
@@ -28,9 +35,7 @@ export function saveOutputs(outputs, file = OUTPUTS_PATH) {
     xlsx: abs(outputs.xlsx),
     page: abs(outputs.page),
     localPage: abs(outputs.localPage),
-    publishUrl: outputs.publishUrl || undefined,
     minJdMatch: outputs.minJdMatch,
-    publish: outputs.publish === false ? false : undefined,
     savedAt: new Date().toISOString(),
   };
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
@@ -44,8 +49,6 @@ export function exportArgs(outputs, days) {
   if (outputs.xlsx) args.push('--out', outputs.xlsx);
   if (outputs.page) args.push('--page', outputs.page);
   if (outputs.localPage) args.push('--local-page', outputs.localPage);
-  if (outputs.publishUrl) args.push('--publish-url', outputs.publishUrl);
   if (outputs.minJdMatch !== undefined && outputs.minJdMatch !== null) args.push('--min-jd-match', String(outputs.minJdMatch));
-  if (outputs.publish === false) args.push('--no-publish');
   return args;
 }

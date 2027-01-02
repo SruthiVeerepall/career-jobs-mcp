@@ -52,7 +52,10 @@ export function renderSearchResult(result: ResumeSearchResult): string {
       for (const m of rows) {
         const company = m.via ? `${cell(m.company)} (via ${m.via})` : cell(m.company);
         const url = m.applyUrl ? `[Apply](${m.applyUrl})` : 'N/A';
-        out.push(`| ${++n} | ${cell(m.title)} | ${company} | ${cell(m.locations)} | ${m.postedDate} | ${m.matchPercent}% | ${yearsLabel(m.yearsRequired) ? `${yearsLabel(m.yearsRequired)} yrs` : '—'} | ${url} |`);
+        const jdMatch = m.jdMatchPercent === null || m.jdMatchPercent === undefined
+          ? 'N/A'
+          : `${m.jdMatchPercent}%`;
+        out.push(`| ${++n} | ${cell(m.title)} | ${company} | ${cell(m.locations)} | ${m.postedDate} | ${jdMatch} | ${yearsLabel(m.yearsRequired) ? `${yearsLabel(m.yearsRequired)} yrs` : '—'} | ${url} |`);
       }
     }
   }

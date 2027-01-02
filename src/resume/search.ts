@@ -4,7 +4,7 @@ import { scrapeMany } from '../scrapers/orchestrator.js';
 import { buildProfile, type BuildProfileOptions } from './build-profile.js';
 import { extractResumeText, type ResumeInput } from './extract-text.js';
 import { JOB_BOARDS, matchJobs, type MatchStats } from './match-jobs.js';
-import { matchDescription } from './jd-match.js';
+import { byJdMatch, matchDescription } from './jd-match.js';
 import { screenRequirements } from '../utils/requirement-screen.js';
 import { requiredYears } from '../utils/experience-requirement.js';
 
@@ -50,16 +50,9 @@ export interface ResumeSearchResult {
   };
 }
 
-/**
- * Companies excluded from a whole-registry sweep: Puppeteer-backed entries are mostly
- * non-US or unreliable in bulk (they OOM when run at full concurrency). They can still be
- * searched by naming them explicitly in `companies`.
- */
-function defaultCompanies(): string[] {
-  return companyRegistry
-    .list()
-    .filter((c) => c.platform !== 'custom' && c.platform !== 'oracle-orc')
-    .map((c) => c.slug);
+/** Every registered source participates in a whole-registry resume search. */
+export function defaultCompanySlugs(): string[] {
+  return companyRegistry.list().map((c) => c.slug);
 }
 
 /** The narrowest server-side window that still contains the requested day count. */
@@ -78,7 +71,7 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
   const profile = buildProfile(text, options);
 
   const windowDays = options.postedWithinDays ?? DEFAULT_WINDOW_DAYS;
-  const companies = options.companies?.length ? options.companies : defaultCompanies();
+  const companies = options.companies?.length ? options.companies : defaultCompanySlugs();
 
   const start = Date.now();
   const results = await scrapeMany(
@@ -93,22 +86,21 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
   );
   const elapsedSeconds = Number(((Date.now() - start) / 1000).toFixed(1));
 
-  // No limit here: the description screen below may reject some of the top-ranked jobs,
-  // so the limit is applied to what survives it.
+  // Every title-matched posting must be screened and JD-scored before a limit is applied.
+  // Otherwise a lower title-ranked job with the best full-description match is never seen.
   const { matches: candidates, stats, sources } = matchJobs(results, profile, { windowDays });
 
   // CLAUDE.md rule #4. The title check inside matchJobs only catches titles like
   // "Engineer (TS/SCI)"; the requirement is almost always stated in the description.
   const screened = await screenRequirements(candidates, (m) => sources.get(m)!, {
-    stopAfter: options.limit,
     onProgress: options.onDescriptionProgress,
     accept:
       options.maxYearsRequired === undefined
         ? undefined
         : (_m, description) => (requiredYears(description).years ?? 0) <= options.maxYearsRequired!,
   });
-  const matches = screened.kept;
-  for (const m of matches) {
+  const scored = screened.kept;
+  for (const m of scored) {
     const jd = matchDescription(screened.descriptions.get(m), profile, m.company, m.title);
     m.jdMatchPercent = jd.percent;
     m.jdMatchStatus = jd.status;
@@ -118,6 +110,8 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
     m.yearsRequired = asked.years;
     m.yearsEvidence = asked.evidence;
   }
+  const ranked = rankByResumeMatch(scored);
+  const matches = options.limit === undefined ? ranked : ranked.slice(0, options.limit);
   stats.droppedByYears = screened.rejected.length;
   stats.droppedByRequirement = screened.blocked.length;
   stats.requirementUnverified = screened.unverified;
@@ -148,6 +142,17 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
       })),
     },
   };
+}
+
+/** Company sources stay ahead of boards; JD fit decides order within each source group. */
+export function rankByResumeMatch(matches: ResumeJobMatch[]): ResumeJobMatch[] {
+  return [...matches].sort(
+    (a, b) =>
+      Number(a.source === 'job-board') - Number(b.source === 'job-board') ||
+      byJdMatch(a, b) ||
+      b.score - a.score ||
+      a.company.localeCompare(b.company),
+  );
 }
 
 /** Read a resume and return only the derived profile, without running any search. */

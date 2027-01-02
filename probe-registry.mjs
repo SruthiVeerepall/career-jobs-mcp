@@ -75,11 +75,25 @@ const wdPost = (tenant, wd, site) =>
     },
   );
 
+const workdaySleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let workdayProbeQueue = Promise.resolve();
+function queuedWorkdayProbe(fn) {
+  const run = workdayProbeQueue.then(fn);
+  workdayProbeQueue = run.catch(() => undefined).then(() => workdaySleep(350));
+  return run;
+}
+
 async function probeWorkday(id) {
   const parts = id.split('|');
   if (parts.length !== 3) return { ok: false, status: 0, error: 'bad format' };
   const [tenant, wd, site] = parts;
-  const res = await wdPost(tenant, wd, site);
+  let res = await queuedWorkdayProbe(() => wdPost(tenant, wd, site));
+  for (let attempt = 0; res.status === 429 && attempt < 4; attempt++) {
+    const header = Number(res.headers?.['retry-after']);
+    const delay = Number.isFinite(header) && header > 0 ? Math.min(header * 1000, 30_000) : 2000 * 2 ** attempt;
+    await workdaySleep(delay);
+    res = await queuedWorkdayProbe(() => wdPost(tenant, wd, site));
+  }
   if (res.status === 200) return { ok: true, status: 200 };
 
   // A Workday 422 is NOT a CSRF wall, despite what it looks like. Control test: a real
@@ -92,7 +106,7 @@ async function probeWorkday(id) {
   // Still reported as uncertain rather than broken, so a wrong identifier never costs us
   // the company: re-discovery keeps the entry, deletion would lose it.
   if (res.status === 422) {
-    const control = await wdPost(tenant, wd, 'ZzNoSuchSiteZz');
+    const control = await queuedWorkdayProbe(() => wdPost(tenant, wd, 'ZzNoSuchSiteZz'));
     const tenantLive = control.status === 404 || control.status === 200;
     return {
       ok: false,
@@ -115,7 +129,7 @@ async function probeWorkday(id) {
     };
   }
 
-  return { ok: false, status: res.status, uncertain: res.status === 401 };
+  return { ok: false, status: res.status, uncertain: res.status === 401 || res.status === 429 };
 }
 
 const PROBERS = {
@@ -142,10 +156,11 @@ async function probeViaScraper(company) {
   let timer;
   try {
     const scraper = companyRegistry.createScraper(company);
+    const timeoutMs = company.platform === 'jobvite' ? SCRAPER_TIMEOUT * 8 : SCRAPER_TIMEOUT;
     const jobs = await Promise.race([
       scraper.fetchJobs({}),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`timeout after ${SCRAPER_TIMEOUT / 1000}s`)), SCRAPER_TIMEOUT);
+        timer = setTimeout(() => reject(new Error(`timeout after ${timeoutMs / 1000}s`)), timeoutMs);
       }),
     ]);
     const dated = jobs.filter((j) => j.postedDate && !Number.isNaN(Date.parse(j.postedDate))).length;

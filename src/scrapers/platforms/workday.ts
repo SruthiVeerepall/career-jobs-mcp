@@ -20,6 +20,27 @@ interface WorkdaySearchResponse {
   jobPostings: WorkdayJobPosting[];
 }
 
+const WORKDAY_GAP_MS = Number(process.env.WORKDAY_GAP_MS ?? 300);
+const WORKDAY_429_RETRIES = 3;
+let workdayQueue: Promise<unknown> = Promise.resolve();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function queuedWorkday<T>(fn: () => Promise<T>): Promise<T> {
+  const run = workdayQueue.then(fn);
+  workdayQueue = run.catch(() => undefined).then(() => sleep(WORKDAY_GAP_MS));
+  return run;
+}
+
+function retryAfterMs(value: unknown): number {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0
+    ? Math.min(seconds * 1000, 30_000)
+    : 2_000;
+}
+
 /**
  * Workday hosts career sites at:
  *   https://{tenant}.wd{N}.myworkdayjobs.com/{site}
@@ -97,9 +118,11 @@ export class WorkdayScraper extends BaseScraper {
         const job = undated[next++];
         try {
           const res = await this.rateLimitedFetch(host, () =>
-            axios.get<{ jobPostingInfo?: { startDate?: string; postedOn?: string } }>(
-              `${baseHost}/wday/cxs/${tenant}/${site}${job.detailPath}`,
-              { timeout, headers: { Accept: 'application/json', ...this.sessionHeaders } },
+            queuedWorkday(() =>
+              axios.get<{ jobPostingInfo?: { startDate?: string; postedOn?: string } }>(
+                `${baseHost}/wday/cxs/${tenant}/${site}${job.detailPath}`,
+                { timeout, headers: { Accept: 'application/json', ...this.sessionHeaders } },
+              ),
             ),
           );
           const info = res.data?.jobPostingInfo;
@@ -131,11 +154,25 @@ export class WorkdayScraper extends BaseScraper {
       ...this.sessionHeaders,
     });
 
-    const res = await axios.post<WorkdaySearchResponse>(apiUrl, body, {
-      timeout,
-      headers: makeHeaders(),
-      validateStatus: () => true,
-    });
+    let res = await queuedWorkday(() =>
+      axios.post<WorkdaySearchResponse>(apiUrl, body, {
+        timeout,
+        headers: makeHeaders(),
+        validateStatus: () => true,
+      }),
+    );
+    for (let attempt = 0; res.status === 429 && attempt < WORKDAY_429_RETRIES; attempt++) {
+      const delay = retryAfterMs(res.headers['retry-after']) * (attempt + 1);
+      this.logProgress(`Rate limited by Workday; retrying in ${delay}ms`);
+      await sleep(delay);
+      res = await queuedWorkday(() =>
+        axios.post<WorkdaySearchResponse>(apiUrl, body, {
+          timeout,
+          headers: makeHeaders(),
+          validateStatus: () => true,
+        }),
+      );
+    }
 
     if (res.status === 200) return res.data;
 
@@ -143,11 +180,13 @@ export class WorkdayScraper extends BaseScraper {
     if ((res.status === 422 || res.status === 401) && Object.keys(this.sessionHeaders).length === 0) {
       this.logProgress(`CSRF required for ${this.config.name}, fetching session…`);
       this.sessionHeaders = await this.fetchCSRFHeaders(baseHost, site);
-      const retry = await axios.post<WorkdaySearchResponse>(apiUrl, body, {
-        timeout,
-        headers: makeHeaders(),
-        validateStatus: () => true,
-      });
+      const retry = await queuedWorkday(() =>
+        axios.post<WorkdaySearchResponse>(apiUrl, body, {
+          timeout,
+          headers: makeHeaders(),
+          validateStatus: () => true,
+        }),
+      );
       if (retry.status === 200) return retry.data;
       throw new Error(
         `Workday HTTP ${retry.status} for ${this.config.name} (after CSRF retry)`,

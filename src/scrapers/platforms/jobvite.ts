@@ -53,6 +53,7 @@ export class JobviteScraper extends BaseScraper {
         applyUrl: `https://jobs.jobvite.com/${slug}/job/${j.id}`,
         postedDate: j.postedDate,
         description: j.description,
+        descriptionComplete: Boolean(j.description),
         sourceUrl: this.config.careerUrl,
         scrapedAt,
       }))

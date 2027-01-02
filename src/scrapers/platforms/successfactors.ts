@@ -32,7 +32,6 @@ const PAGE_SIZE = 100;
  * truncates the board would silently drop today's postings. At 100 rows a page
  * this is at most 20 requests.
  */
-const MAX_JOBS = 2000;
 
 /**
  * SAP SuccessFactors career sites built with Recruiting Marketing / Career Site
@@ -75,7 +74,7 @@ export class SuccessFactorsScraper extends BaseScraper {
     const all: JobListing[] = [];
     let startrow = 0;
 
-    while (startrow < MAX_JOBS) {
+    while (true) {
       const body = {
         keywords: filters.jobTitle ?? '',
         locationsearch: '',

@@ -27,7 +27,6 @@ interface UkgSearchResponse {
 }
 
 const PAGE_SIZE = 50;
-const MAX_JOBS = 2000;
 
 /**
  * UKG Pro Recruiting (formerly UltiPro) job board.
@@ -54,7 +53,7 @@ export class UkgScraper extends BaseScraper {
     const all: JobListing[] = [];
     const seen = new Set<string>();
     const scrapedAt = new Date().toISOString();
-    for (let skip = 0; skip < MAX_JOBS; skip += PAGE_SIZE) {
+    for (let skip = 0; ; skip += PAGE_SIZE) {
       const body = {
         opportunitySearch: {
           Top: PAGE_SIZE,

@@ -48,8 +48,6 @@ interface PcsxResponse {
 
 /** The API silently caps a page at 10 however large `num` is, so paging is the only way through. */
 const PAGE_SIZE = 10;
-/** Ceiling on paging, so a board of thousands cannot turn into thousands of requests. */
-const MAX_JOBS = 600;
 /** PCSX caps a page at 10 too, whatever `num` asks for. */
 const PCSX_PAGE_SIZE = 10;
 /** Base backoff after a PCSX 429; multiplied by the attempt number. */
@@ -118,7 +116,7 @@ export class EightfoldScraper extends BaseScraper {
     const windowMs = filters.postedSince ? POSTED_SINCE_MS[filters.postedSince] : undefined;
     const cutoff = windowMs ? Date.now() - windowMs : undefined;
 
-    for (let start = 0; start < MAX_JOBS; start += PAGE_SIZE) {
+    for (let start = 0; ; start += PAGE_SIZE) {
       const url =
         `https://${host}/api/apply/v2/jobs?domain=${encodeURIComponent(domain)}` +
         `&start=${start}&num=${PAGE_SIZE}&sort_by=timestamp&triggerGoButton=false`;
@@ -196,7 +194,7 @@ export class EightfoldScraper extends BaseScraper {
     // reading the timestamps back across pages), so the same early-break v2 uses
     // is sound. It is keyed on postedTs, which is >= creationTs, so a page that
     // falls outside the window cannot hide a newer job behind it.
-    for (let start = 0; start < MAX_JOBS; start += PCSX_PAGE_SIZE) {
+    for (let start = 0; ; start += PCSX_PAGE_SIZE) {
       const url =
         `https://${host}/api/pcsx/search?domain=${encodeURIComponent(domain)}` +
         `&query=&location=&start=${start}&num=${PCSX_PAGE_SIZE}&sort_by=timestamp`;
@@ -288,6 +286,7 @@ export class EightfoldScraper extends BaseScraper {
       locations,
       level: this.normalizeJobLevel(p.name),
       description: p.job_description ? this.stripHtml(p.job_description) : undefined,
+      descriptionComplete: Boolean(p.job_description),
       applyUrl,
       // t_create is in seconds; JS wants milliseconds.
       postedDate: p.t_create ? new Date(p.t_create * 1000).toISOString() : undefined,

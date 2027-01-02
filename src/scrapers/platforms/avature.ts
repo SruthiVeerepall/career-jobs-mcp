@@ -50,7 +50,6 @@ export class AvatureScraper extends BaseScraper {
     }
     const base = `https://${host}/${portal.replace(/^\/+|\/+$/g, '')}`;
     const listUrl = (offset: number) => `${base}/SearchJobs/?jobOffset=${offset}`;
-    const maxPages = Number(process.env.AVATURE_MAX_PAGES ?? 100);
 
     const browser = await getBrowser();
     const page = await browser.newPage();
@@ -62,7 +61,7 @@ export class AvatureScraper extends BaseScraper {
       const items = new Map<string, AvatureListItem>();
       let html = await page.content();
       let pageSize = 0;
-      for (let n = 0; n < maxPages; n++) {
+      for (let n = 0; ; n++) {
         const found = parseAvatureList(html);
         if (n === 0) pageSize = found.length;
         const before = items.size;
@@ -92,6 +91,7 @@ export class AvatureScraper extends BaseScraper {
           applyUrl: item.url,
           postedDate: item.postedDate ?? details.get(item.id)?.postedDate,
           description: details.get(item.id)?.description,
+          descriptionComplete: Boolean(details.get(item.id)?.description),
           sourceUrl: this.config.careerUrl,
           scrapedAt,
         }))

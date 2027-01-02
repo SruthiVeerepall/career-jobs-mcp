@@ -24,10 +24,11 @@ export function companySitesFirst<T extends { company: string }>(results: T[]): 
 const CORP_SUFFIX = /\b(inc|llc|ltd|corp|corporation|co|company|the|group|holdings|plc|na)\b/g;
 
 /**
- * Identity of one opening across sources: employer + title, normalised so "JPMorganChase"
- * on LinkedIn meets "JPMorgan Chase" from the registry.
+ * Identity of one opening across sources: employer + title + location, normalised so
+ * "JPMorganChase" on LinkedIn meets "JPMorgan Chase" from the registry. Location keeps
+ * separate city-specific requisitions with the same title distinct.
  */
-export function crossSourceKey(employer: string, title: string): string {
+export function crossSourceKey(employer: string, title: string, locations?: string[]): string {
   const emp = employer
     .toLowerCase()
     .replace(/\(via [^)]*\)/, '')
@@ -35,7 +36,11 @@ export function crossSourceKey(employer: string, title: string): string {
     .replace(CORP_SUFFIX, '')
     .replace(/\s+/g, '');
   const t = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  return `${emp}::${t}`;
+  const places = (locations ?? [])
+    .map((location) => location.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())
+    .filter(Boolean)
+    .sort();
+  return `${emp}::${t}::${places.join('|')}`;
 }
 
 /** Sort comparator: company sites before boards, then by score (desc) within each. */

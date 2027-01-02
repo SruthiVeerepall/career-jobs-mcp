@@ -37,6 +37,9 @@ const CLEARANCE_PATTERNS: RegExp[] = [
   /\bclearances?\s+(?:is\s+|are\s+)?(?:required|needed|mandatory|necessary)\b/i,
   /\b(?:obtain|maintain|hold|possess|eligib\w*(?:\s+(?:to|for))?)\s+(?:and\s+maintain\s+)?(?:an?\s+|the\s+)?(?:\w+\s+){0,3}clearances?\b/i,
   /\bTS\s*\/\s*SCI\b|\bTS-SCI\b/i,
+  /\b(?:SCI|SAP)\s+(?:eligibility|access|clearance)\b/i,
+  /\b(?:eligib\w*|access)\s+(?:for|to)\s+(?:TS\s*\/\s*)?SCI\b/i,
+  /\bfavorably\s+adjudicated\s+(?:SSBI|single[-\s]+scope\s+background\s+investigation)\b/i,
   /\bpolygraph\b/i,
   /\bpublic\s+trust\b/i,
 ];
@@ -45,8 +48,11 @@ const CLEARANCE_PATTERNS: RegExp[] = [
 const NON_SECURITY_CLEARANCE = /\b(?:medical|customs|tax|credit|financial|export|drug)\s+clearances?\b/i;
 
 const CITIZEN_TERM = /\b(?:u\.?\s?s\.?|united\s+states|american)\s+citizen(?:s|ship)?\b/i;
+const US_NATIONALITY_TERM =
+  /\b(?:u\.?\s?s\.?|united\s+states|american)\s+(?:nationality|national(?:s)?)\b/i;
 const US_PERSON_TERM = /\bU\.?\s?S\.?\s+persons?\b|\bITAR\b/i;
-const REQUIREMENT_WORD = /\b(?:requir\w*|must|only|mandatory|necessary|need(?:ed|s)?|eligib\w*|condition of employment)\b/i;
+const REQUIREMENT_WORD =
+  /\b(?:requir\w*|must|only|mandatory|necessary|need(?:ed|s)?|eligib\w*|restrict\w*|limit\w*|open\s+only\s+to|condition of employment)\b/i;
 
 /** Sentences that mention the terms without imposing them. */
 const BOILERPLATE =
@@ -57,6 +63,8 @@ const NEGATED =
  *  limited to…", Kodiak) — not a requirement of this job. A direct "this position requires"
  *  is unaffected. */
 const HEDGED_GENERAL = /\b(?:some|certain|roles\s+that|positions\s+that)\b[^.;]{0,80}\bmay\b/i;
+const OPTIONAL_CITIZENSHIP =
+  /\b(?:citizen(?:s|ship)?|nationality|national(?:s)?)\b[^.;]{0,60}\b(?:preferred|desired|nice[- ]to[- ]have|bonus|optional|is\s+a\s+plus)\b/i;
 
 const MAX_SEGMENT = 400;
 
@@ -96,6 +104,9 @@ export function screenRequirementText(text: string | undefined): RequirementVerd
   if (!text) return { blocked: false };
   for (const s of sentences(text)) {
     if (BOILERPLATE.test(s) || NEGATED.test(s) || HEDGED_GENERAL.test(s)) continue;
+    if (OPTIONAL_CITIZENSHIP.test(s) && !/\b(?:require\w*|must|only|mandatory|necessary)\b/i.test(s)) {
+      continue;
+    }
 
     if (CLEARANCE_PATTERNS.some((p) => p.test(s)) && !NON_SECURITY_CLEARANCE.test(s)) {
       return { blocked: true, kind: 'clearance', evidence: s.slice(0, 200) };
@@ -103,6 +114,9 @@ export function screenRequirementText(text: string | undefined): RequirementVerd
     // Citizenship: the term plus a requirement word, or a bare short bullet such as
     // "U.S. Citizenship" sitting in a requirements list.
     if (CITIZEN_TERM.test(s) && (REQUIREMENT_WORD.test(s) || s.length <= 40)) {
+      return { blocked: true, kind: 'citizenship', evidence: s.slice(0, 200) };
+    }
+    if (US_NATIONALITY_TERM.test(s) && REQUIREMENT_WORD.test(s)) {
       return { blocked: true, kind: 'citizenship', evidence: s.slice(0, 200) };
     }
     // Export-control roles (ITAR "U.S. persons") exclude non-citizens just the same.
@@ -206,6 +220,18 @@ function jsonLdDescription(html: string): string | undefined {
   return undefined;
 }
 
+/**
+ * List APIs often return a teaser, summary, or the first few lines of a JD. Treating every
+ * string longer than 50 characters as authoritative let a clearance clause outside that
+ * excerpt go unseen. Short API text is therefore provisional and must be backed by a detail
+ * page before the requirement screen calls it verified.
+ */
+export function isCompleteScrapedDescription(
+  job: Pick<JobListing, 'description' | 'descriptionComplete'>,
+): boolean {
+  return Boolean(job.description?.trim() && job.descriptionComplete);
+}
+
 async function fetchWorkday(url: string): Promise<string | undefined> {
   const m = url.match(/^https:\/\/([^.]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([^/]+)(\/job\/.+)$/);
   if (!m) return undefined;
@@ -241,13 +267,19 @@ async function fetchGeneric(url: string): Promise<string | undefined> {
   const fromLd = jsonLdDescription(html);
   if (fromLd) return fromLd;
   const text = htmlToText(html);
-  // A JS shell page renders nothing useful server-side; too little text to judge.
-  return text.length > 400 ? text : undefined;
+  // A JS shell or generic careers landing page is not a full JD. Require job-specific
+  // requirement language before using the rendered page as the authoritative description.
+  return text.length > 400 &&
+    /\b(?:requirements?|qualifications?|responsibilities|what you(?:'|’)ll do|about (?:the|this) role|job description)\b/i.test(text)
+    ? text
+    : undefined;
 }
 
 /** Best available description for a job: the scraped one, else fetched from its source. */
-export async function fetchJobDescription(job: Pick<JobListing, 'description' | 'applyUrl' | 'sourceUrl'>): Promise<string | undefined> {
-  if (job.description && job.description.length > 50) return job.description;
+export async function fetchJobDescription(
+  job: Pick<JobListing, 'description' | 'descriptionComplete' | 'applyUrl' | 'sourceUrl'>,
+): Promise<string | undefined> {
+  if (isCompleteScrapedDescription(job)) return job.description;
   const url = job.applyUrl || job.sourceUrl;
   if (!url || !/^https?:\/\//.test(url)) return undefined;
   if (/myworkdayjobs\.com/.test(url)) return fetchWorkday(url);
@@ -256,12 +288,19 @@ export async function fetchJobDescription(job: Pick<JobListing, 'description' | 
   return fetchGeneric(url);
 }
 
+function combinedDescription(job: JobListing, description?: string): string | undefined {
+  const parts = [description, job.description, ...(job.requirements ?? [])]
+    .map((part) => part?.trim())
+    .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index);
+  return parts.length ? parts.join('. ') : undefined;
+}
+
 // ── Screening a result set ──────────────────────────────────────────────────
 
 export interface ScreenOutcome<T> {
   kept: T[];
   blocked: Array<{ item: T; verdict: RequirementVerdict }>;
-  /** Kept without a description to check — the source gave none and it could not be fetched. */
+  /** Excluded because there was no readable full description to check. */
   unverified: number;
   /** The description each kept item was screened on, for callers that score it further. */
   descriptions: Map<T, string>;
@@ -279,21 +318,24 @@ async function screenOne(job: JobListing): Promise<ScreenResult> {
   const key = job.applyUrl || job.sourceUrl || `${job.companyName}::${job.id}`;
   const hit = verdictCache.get(key);
   if (hit) return hit;
-  const scraped = job.description && job.description.length > 50 ? job.description : undefined;
+  const scraped = job.description?.trim() || undefined;
   const url = job.applyUrl || job.sourceUrl;
-  let description = scraped ?? (url ? cacheManager.getDescription(url) ?? undefined : undefined);
-  if (description === undefined) {
+  let detail = url ? cacheManager.getDescription(url) ?? undefined : undefined;
+  let verified = detail !== undefined || isCompleteScrapedDescription(job);
+  if (!verified) {
     try {
-      description = await fetchJobDescription(job);
+      detail = await fetchJobDescription(job);
     } catch {
-      description = undefined;
+      detail = undefined;
     }
-    if (description && url) cacheManager.setDescription(url, description);
+    if (detail && url) cacheManager.setDescription(url, detail);
+    verified = detail !== undefined;
   }
+  const description = combinedDescription(job, detail);
   // The title is screened too, so a description fetch failure never un-blocks a title
   // like "Software Engineer (TS/SCI)".
-  const verdict = screenRequirementText(`${job.title}. ${description ?? ''}`);
-  const result = { ...verdict, verified: description !== undefined, description };
+  const verdict = screenRequirementText([job.title, description].filter(Boolean).join('. '));
+  const result = { ...verdict, verified, description };
   // Only cache what was actually verified; a failed fetch deserves another try next search.
   if (result.verified || result.blocked) verdictCache.set(key, result);
   return result;
@@ -326,12 +368,13 @@ export async function screenRequirements<T>(
       const v = verdicts[j];
       if (v.blocked) {
         outcome.blocked.push({ item, verdict: { blocked: true, kind: v.kind, evidence: v.evidence } });
+      } else if (!v.verified) {
+        outcome.unverified++;
       } else if (options.accept && !options.accept(item, v.description)) {
         outcome.rejected.push(item);
       } else {
         outcome.kept.push(item);
         if (v.description) outcome.descriptions.set(item, v.description);
-        if (!v.verified) outcome.unverified++;
       }
     });
     options.onProgress?.(Math.min(i + concurrency, items.length), items.length);

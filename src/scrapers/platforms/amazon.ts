@@ -89,6 +89,7 @@ export class AmazonScraper extends BaseScraper {
               .join(' ')
               .replace(/<br\s*\/?>/gi, '. ')
               .replace(/<[^>]+>/g, ' ') || undefined,
+          descriptionComplete: true,
           sourceUrl: this.config.careerUrl,
           scrapedAt: new Date().toISOString(),
         });

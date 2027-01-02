@@ -33,10 +33,9 @@ export class IcimsScraper extends BaseScraper {
     // (externalportal-spirit.icims.com), so a full host is accepted as the identifier too.
     const baseHost = tenant.includes('.') ? `https://${tenant}` : `https://careers-${tenant}.icims.com`;
     const all: JobListing[] = [];
-    const maxPages = Number(process.env.ICIMS_MAX_PAGES ?? 5);
     const seenIds = new Set<string>();
 
-    for (let page = 0; page < maxPages; page++) {
+    for (let page = 0; ; page++) {
       const url = `${baseHost}/jobs/search?ss=1&pr=${page}${
         filters.jobTitle ? `&searchKeyword=${encodeURIComponent(filters.jobTitle)}` : ''
       }`;

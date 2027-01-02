@@ -41,7 +41,6 @@ interface AppleLoaderData {
  */
 export class AppleScraper extends BaseScraper {
   private static readonly PAGE_SIZE = 20;
-  private static readonly MAX_PAGES = Number(process.env.APPLE_MAX_PAGES ?? 20);
 
   async fetchJobs(filters: SearchFilters): Promise<JobListing[]> {
     const all: JobListing[] = [];
@@ -51,7 +50,7 @@ export class AppleScraper extends BaseScraper {
 
     this.logProgress(`Fetching Apple: ${filters.jobTitle ?? 'software engineer'}`);
 
-    while (all.length < total && page <= AppleScraper.MAX_PAGES) {
+    while (all.length < total) {
       const url = `https://jobs.apple.com/en-us/search?page=${page}&sort=newest&query=${query}`;
 
       const html = await this.rateLimitedFetch(hostFromUrl(url), async () => {

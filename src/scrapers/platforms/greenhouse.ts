@@ -54,6 +54,7 @@ export class GreenhouseScraper extends BaseScraper {
       locations: [job.location?.name].filter((v): v is string => Boolean(v)),
       level: this.normalizeJobLevel(job.title),
       description,
+      descriptionComplete: Boolean(description),
       applyUrl: job.absolute_url,
       // `updated_at` bumps on ANY edit — a job re-saved today looks brand new even if it
       // was published months ago. `first_published` is the real posting date and is

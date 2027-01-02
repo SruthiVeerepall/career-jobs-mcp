@@ -82,7 +82,11 @@ export async function searchJobsForResume(options: ResumeSearchOptions): Promise
       // The resume drives what the keyword-based boards actually search for.
       searchTerms: profile.searchTerms,
     },
-    { concurrency: options.concurrency, onProgress: options.onProgress },
+    {
+      concurrency: options.concurrency,
+      forceRefresh: options.forceRefresh,
+      onProgress: options.onProgress,
+    },
   );
   const elapsedSeconds = Number(((Date.now() - start) / 1000).toFixed(1));
 

@@ -15,6 +15,10 @@ test('the same opening is recognised across a company site and a board', () => {
 test('different openings stay distinct', () => {
   assert.notEqual(crossSourceKey('Capital One', 'Full-Stack Engineer 4'), crossSourceKey('Capital One', 'Full-Stack Engineer 3'));
   assert.notEqual(crossSourceKey('Stripe', 'Backend Engineer'), crossSourceKey('Square', 'Backend Engineer'));
+  assert.notEqual(
+    crossSourceKey('Fabrikam', 'Software Engineer II', ['Denver, CO']),
+    crossSourceKey('Fabrikam', 'Software Engineer II', ['Austin, TX']),
+  );
 });
 
 test('company sites sort before job boards even when a board job scores higher', () => {

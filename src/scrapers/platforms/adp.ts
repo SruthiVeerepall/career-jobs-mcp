@@ -33,7 +33,6 @@ interface AdpCareerSite {
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const PAGE_SIZE = 50;
-const MAX_JOBS = 2000;
 const SELECT = 'reqId,jobTitle,publishedJobTitle,jobDescription,jobQualifications,postingDate,requisitionLocations';
 
 /**
@@ -73,7 +72,7 @@ export class AdpScraper extends BaseScraper {
     const all: JobListing[] = [];
     const seen = new Set<string>();
     const scrapedAt = new Date().toISOString();
-    for (let skip = 0; skip < MAX_JOBS; skip += PAGE_SIZE) {
+    for (let skip = 0; ; skip += PAGE_SIZE) {
       const data = await this.rateLimitedFetch('my.adp.com', async () => {
         const res = await axios.get<{ count?: number; jobRequisitions?: AdpRequisition[] }>(api, {
           timeout,
@@ -99,6 +98,7 @@ export class AdpScraper extends BaseScraper {
           applyUrl: `https://myjobs.adp.com/${site}/cx/job-details?reqId=${r.reqId}`,
           postedDate: adpDate(r.postingDate),
           description: description || undefined,
+          descriptionComplete: Boolean(description),
           sourceUrl: this.config.careerUrl,
           scrapedAt,
         });

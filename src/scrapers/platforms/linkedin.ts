@@ -17,7 +17,6 @@ import { BaseScraper } from '../base-scraper.js';
  */
 export class LinkedInScraper extends BaseScraper {
   private static readonly DEFAULT_TERMS = ['Java', 'Full Stack Developer', 'Software Engineer'];
-  private static readonly MAX_PER_TERM = 50; // page size varies (10–25), so paginate by count fetched
   private static readonly HOST = 'www.linkedin.com';
 
   async fetchJobs(filters: SearchFilters): Promise<JobListing[]> {
@@ -25,7 +24,7 @@ export class LinkedInScraper extends BaseScraper {
     const seen = new Map<string, JobListing>();
 
     for (const term of terms) {
-      for (let start = 0; start < LinkedInScraper.MAX_PER_TERM; ) {
+      for (let start = 0; ; ) {
         const jobs = await this.fetchPage(term, start, filters);
         if (jobs.length === 0) break; // no more results for this term
         for (const job of jobs) {

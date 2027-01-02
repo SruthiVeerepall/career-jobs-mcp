@@ -36,7 +36,6 @@ interface PhenomResponse {
 }
 
 const PAGE_SIZE = 50;
-const MAX_JOBS = 1000;
 
 /**
  * Phenom People — the career-site platform behind a large share of Fortune-500
@@ -81,7 +80,7 @@ export class PhenomScraper extends BaseScraper {
     let from = 0;
     let total = Infinity;
 
-    while (from < total && all.length < MAX_JOBS) {
+    while (from < total) {
       const body = {
         lang: 'en_us',
         deviceType: 'desktop',

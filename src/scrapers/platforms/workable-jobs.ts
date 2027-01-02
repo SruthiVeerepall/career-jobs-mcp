@@ -32,8 +32,6 @@ interface WorkableResponse {
 export class WorkableJobsScraper extends BaseScraper {
   private static readonly DEFAULT_TERMS = ['Java Developer', 'Full Stack Developer', 'Software Engineer'];
   private static readonly HOST = 'jobs.workable.com';
-  /** 20 jobs a page; caps one term at 200 postings so a broad term can't run unbounded. */
-  private static readonly MAX_PAGES = 10;
 
   async fetchJobs(filters: SearchFilters): Promise<JobListing[]> {
     const terms = this.resolveSearchTerms(filters, WorkableJobsScraper.DEFAULT_TERMS);
@@ -41,7 +39,7 @@ export class WorkableJobsScraper extends BaseScraper {
 
     for (const term of terms) {
       let pageToken: string | undefined;
-      for (let page = 0; page < WorkableJobsScraper.MAX_PAGES; page++) {
+      while (true) {
         const params = new URLSearchParams({
           query: term,
           location: filters.location ?? 'United States',
@@ -85,6 +83,7 @@ export class WorkableJobsScraper extends BaseScraper {
       locations,
       level: this.normalizeJobLevel(j.title),
       description: j.description ? stripHtml(j.description) : undefined,
+      descriptionComplete: Boolean(j.description),
       applyUrl: j.url,
       postedDate: j.created,
       sourceUrl: j.url,

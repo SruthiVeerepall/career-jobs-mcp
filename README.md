@@ -296,11 +296,12 @@ from `C:\Windows\System32`:
 ```
 
 Then ask, for example: *"Here's my résumé, find jobs from the last 3 days"*, or *"Find Software
-Engineer roles at Stripe and Netflix"*.
+Engineer roles at Stripe and Netflix"*. Add *"force refresh"* to bypass cached source data, for
+example: *"Here's my résumé, force refresh and find every matching job from the last 3 days"*.
 
 | Tool | What it does |
 |---|---|
-| `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `maxYearsRequired`, `format`) |
+| `searchJobsForResume` | Résumé in, ranked apply links out (`resumePath` or `resumeText`, `postedWithinDays`, `limit`, `forceRefresh`, `maxYearsRequired`, `format`) |
 | `parseResume` | Show what was read from a résumé, without searching |
 | `autoApplyJob` | Fill a Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR or Rippling application in Chrome (`applyUrl`, `resumePath`); never submits. A board job page is first looked up on the employer's own job site (`via`; `notFilled` says why when there is no match). Workday: returns `waitingForSignIn` / `followsSteps` and fills each step as it opens |
 | `refreshJobQuest` | Rerun the daily export for 1, 3, 7 or 30 days and update the sheet and local page |
@@ -356,7 +357,8 @@ when the run ends.
 src/
   server.ts, index.ts     MCP server and its tools (src/tools/)
   scrapers/               company registry, orchestrator, one scraper per platform/board
-  resume/                 résumé → profile, title matching, JD match, applicant data
+  resume/                 résumé → profile, title matching, uncapped JD-ranked search, applicant data
+  tools/search-jobs-for-resume.ts  MCP schema including optional forceRefresh
   apply/                  Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Rippling auto-fill, answers by label (label-form.ts), board job → employer posting (employer-match.ts, board-link.ts), career-site job → its real form (career-site.ts), saved answers, jobquest:// links
   utils/                  filters, dates, clearance screen, years-of-experience reader, browser, cache helpers
 templates/job-quest.html  the Job Quest Board page

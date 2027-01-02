@@ -93,6 +93,7 @@ export class RipplingScraper extends BaseScraper {
       locations,
       level: this.normalizeJobLevel(item.name),
       description: this.flattenDescription(detail?.description),
+      descriptionComplete: Boolean(detail?.description),
       applyUrl: item.url,
       postedDate: parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : undefined,
       sourceUrl: item.url,

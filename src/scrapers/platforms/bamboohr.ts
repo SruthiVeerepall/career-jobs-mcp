@@ -22,7 +22,6 @@ export interface BambooDetail extends BambooListItem {
   description?: string | null;
 }
 
-const MAX_JOBS = 300;
 const DETAIL_CONCURRENCY = 5;
 
 /**
@@ -58,7 +57,7 @@ export class BambooHrScraper extends BaseScraper {
     if (typeof list !== 'object' || list === null || !Array.isArray(list.result)) {
       throw new Error(`BambooHR: ${host} is not a careers site`);
     }
-    const items = list.result.filter((j) => j.id !== undefined && j.jobOpeningName).slice(0, MAX_JOBS);
+    const items = list.result.filter((j) => j.id !== undefined && j.jobOpeningName);
 
     const details = new Map<string, BambooDetail>();
     for (let i = 0; i < items.length; i += DETAIL_CONCURRENCY) {
@@ -86,6 +85,7 @@ export class BambooHrScraper extends BaseScraper {
           applyUrl: `https://${host}/careers/${item.id}`,
           postedDate: bambooDate(detail?.datePosted),
           description: detail?.description ? htmlToText(detail.description) || undefined : undefined,
+          descriptionComplete: Boolean(detail?.description),
           sourceUrl: this.config.careerUrl,
           scrapedAt,
         };

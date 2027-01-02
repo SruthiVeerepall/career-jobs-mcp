@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { screenRequirementText } from '../dist/utils/requirement-screen.js';
+import {
+  isCompleteScrapedDescription,
+  screenRequirementText,
+  screenRequirements,
+} from '../dist/utils/requirement-screen.js';
 
 const blocks = (text, kind) => {
   const v = screenRequirementText(text);
@@ -20,6 +24,8 @@ test('clearance requirements are blocked', () => {
   blocks('Ability to obtain a Public Trust.', 'clearance');
   blocks('Eligible for a government security clearance.', 'clearance');
   blocks('Current DOE Q clearance is required for this position.', 'clearance');
+  blocks('SCI eligibility is required for this position.', 'clearance');
+  blocks('Ability to obtain a favorably adjudicated SSBI is required.', 'clearance');
 });
 
 test('citizenship requirements are blocked', () => {
@@ -29,6 +35,8 @@ test('citizenship requirements are blocked', () => {
   blocks('Basic Qualifications • U.S. Citizenship • 3+ years with Spring Boot', 'citizenship');
   blocks('Applicants must be U.S. persons as defined by ITAR.', 'citizenship');
   blocks('Must be a US citizen or green card holder.', 'citizenship');
+  blocks('This position is restricted to U.S. citizens and nationals.', 'citizenship');
+  blocks('Applicants must hold United States nationality.', 'citizenship');
 });
 
 test('EEO boilerplate mentioning citizenship is not a requirement', () => {
@@ -38,6 +46,9 @@ test('EEO boilerplate mentioning citizenship is not a requirement', () => {
   );
   passes('We participate in E-Verify to confirm U.S. citizenship or work authorization.');
   passes('We do not discriminate on the basis of citizenship.');
+  passes('U.S. citizenship is preferred for this position.');
+  passes('U.S. citizenship preferred.');
+  passes('U.S. nationality is a nice-to-have.');
 });
 
 test('negated requirements pass', () => {
@@ -85,4 +96,51 @@ test('a requirement buried in a long unpunctuated run is still found', () => {
       '(ii) U.S. lawful, permanent resident (aka green card holder)',
     'citizenship',
   );
+});
+
+test('separately stored qualifications are included in the requirement screen', async () => {
+  const item = { id: 'job-1' };
+  const job = {
+    id: 'job-1',
+    companyName: 'Northwind',
+    title: 'Software Engineer',
+    locations: ['Remote'],
+    description: 'Build Java services.',
+    requirements: ['Must be able to obtain and maintain a Secret clearance.'],
+    applyUrl: '',
+    scrapedAt: new Date().toISOString(),
+  };
+  const outcome = await screenRequirements([item], () => job);
+  assert.equal(outcome.kept.length, 0);
+  assert.equal(outcome.blocked.length, 1);
+  assert.equal(outcome.blocked[0].verdict.kind, 'clearance');
+  assert.equal(outcome.descriptions.size, 0);
+});
+
+test('short descriptions are treated as partial instead of complete', () => {
+  assert.equal(
+    isCompleteScrapedDescription({ description: 'x'.repeat(2000) }),
+    false,
+  );
+  assert.equal(
+    isCompleteScrapedDescription({ description: 'A complete description.', descriptionComplete: true }),
+    true,
+  );
+});
+
+test('a partial description is excluded when eligibility cannot be verified', async () => {
+  const item = { id: 'job-2' };
+  const job = {
+    id: 'job-2',
+    companyName: 'Contoso',
+    title: 'Java Engineer',
+    locations: ['Remote'],
+    description: 'Short listing summary for a Java role.',
+    applyUrl: '',
+    scrapedAt: new Date().toISOString(),
+  };
+  const outcome = await screenRequirements([item], () => job);
+  assert.equal(outcome.kept.length, 0);
+  assert.equal(outcome.unverified, 1);
+  assert.equal(outcome.descriptions.has(item), false);
 });

@@ -69,14 +69,11 @@ export function renderSearchResult(result: ResumeSearchResult): string {
     `${stats.droppedByRequirement} requiring clearance / US citizenship`,
     `${stats.duplicates} duplicates`,
   ];
+  if (stats.requirementUnverified > 0) {
+    dropped.push(`${stats.requirementUnverified} with no readable description to verify clearance / citizenship`);
+  }
   if (stats.droppedByYears > 0) dropped.push(`${stats.droppedByYears} asking for more years of experience than the limit`);
   out.push(`_Filtered out: ${dropped.join(', ')}._`);
-  if (stats.requirementUnverified > 0) {
-    out.push(
-      `_${stats.requirementUnverified} listed job${stats.requirementUnverified === 1 ? '' : 's'} had no readable description, ` +
-        `so clearance / citizenship could not be checked — confirm on the posting._`,
-    );
-  }
 
   if (meta.failedBoards.length) {
     out.push('');

@@ -37,8 +37,8 @@ Greenhouse, Ashby, Lever, Workable, Workday, Eightfold, Jobvite, BambooHR and Ri
 4. **No security clearance or citizenship requirement**, checked on the **description**, not
    just the title (`src/utils/requirement-screen.ts`), sentence by sentence, skipping EEO
    boilerplate, negations ("no clearance required") and hedges. ITAR "U.S. person" counts.
-   A job whose description can't be read is **kept** and counted (`requirementUnverified`);
-   every drop is listed with its sentence in `meta.requirementExcluded`. Add real phrasings to
+   A job whose description can't be read is **excluded** and counted (`requirementUnverified`);
+   every requirement drop is listed with its sentence in `meta.requirementExcluded`. Add real phrasings to
    `test/requirement-screen.test.mjs` instead of loosening a pattern.
 5. **Output:** markdown table `# | Title | Company | Location | Posted | Exp. | Apply URL`, with direct
    apply links ("Exp." = years the description asks for, "—" when none stated). Say so clearly when there are zero results and suggest a wider window.
@@ -66,7 +66,7 @@ Rules 1, 3, 4 and 5 still apply.
 
 | Surface | Use |
 |---|---|
-| `searchJobsForResume` (MCP) | Résumé → ranked table. `resumePath`/`resumeText`, `postedWithinDays`, `limit`, `companies`, `remoteOnly`, `maxYearsRequired`, `format`. Overrides: `yearsOfExperience`, `country`, `matchThreshold`, `extraSearchTerms`. |
+| `searchJobsForResume` (MCP) | Résumé → ranked table. `resumePath`/`resumeText`, `postedWithinDays`, `limit`, `forceRefresh`, `companies`, `remoteOnly`, `maxYearsRequired`, `format`. Overrides: `yearsOfExperience`, `country`, `matchThreshold`, `extraSearchTerms`. |
 | `parseResume` (MCP) | Show the derived profile without scraping. Run it first on a new résumé. |
 | `node find-jobs-for-resume.mjs --resume <path>` | Same from the CLI (`--today`/`--week`/`--days n`, `--limit`, `--years`, `--max-years`, `--country`, `--remote-only`, `--profile-only`, `--json`). |
 
@@ -546,8 +546,8 @@ terms**. Company scrapers are not keyed by terms (they fetch the whole board).
 - **Taleo Enterprise** (`platforms/taleo.ts`, `host|section`): the section page embeds
   `portal=<n>`; `POST /careersection/rest/jobboard/searchjobs?lang=en&portal=<n>` returns rows
   of **employer-configured columns** (title = `column[linkedColumn]`, places =
-  `locationsColumns`, date = the column that reads as a date). Capped at `TALEO_MAX_PAGES` (20 ×
-  25). Old-style sections (United's `ual-pro…/10400`) have no portal number / answer
+  `locationsColumns`, date = the column that reads as a date). It pages until no new rows remain.
+  Old-style sections (United's `ual-pro…/10400`) have no portal number / answer
   `careerSectionUnAvailable` and throw. "Multiple Locations" becomes no location.
 - **Airlines** (2026-11-29): Delta, United, American, JetBlue, Southwest, SkyWest, PSA, Envoy
   Air, Allegiant, Piedmont, Frontier and Sun Country (UKG), Mesa (ADP) are registered.

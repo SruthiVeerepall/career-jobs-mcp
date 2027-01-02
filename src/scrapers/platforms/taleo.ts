@@ -41,7 +41,6 @@ const filters = (ids: string[]) => ids.map((id) => ({ id, selectedValues: [] }))
  * reported as an error, not as an empty board. Taleo Business Edition (`*.tbe.taleo.net`)
  * is a different product.
  *
- * Capped at TALEO_MAX_PAGES pages (default 20 = the 500 newest jobs).
  */
 export class TaleoScraper extends BaseScraper {
   async fetchJobs(searchFilters: SearchFilters): Promise<JobListing[]> {
@@ -57,11 +56,10 @@ export class TaleoScraper extends BaseScraper {
     const portal = taleoPortal(String(page.data));
     if (!portal) throw new Error(`Taleo: no portal number on ${host}/careersection/${section} (not a REST job board)`);
 
-    const maxPages = Number(process.env.TALEO_MAX_PAGES ?? 20);
     const all: JobListing[] = [];
     const seen = new Set<string>();
     const scrapedAt = new Date().toISOString();
-    for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
+    for (let pageNo = 1; ; pageNo++) {
       const body = {
         multilineEnabled: false,
         // 3 = posting date; newest first.

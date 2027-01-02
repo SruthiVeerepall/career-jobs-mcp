@@ -117,7 +117,14 @@ test('page data carries the years and the sentence', () => {
 
 test('screenRequirements: accept() turns jobs down without counting them as kept', async () => {
   const text = (n) => `We are hiring a Java developer for our payments platform in Denver. ${n}+ years of experience with Java and Spring Boot is required.`;
-  const jobs = [10, 3, 8, 5].map((n, i) => ({ id: String(i), title: 'Java Developer', companyName: 'Fabrikam', description: text(n), applyUrl: `https://example.com/yrs-${i}` }));
+  const jobs = [10, 3, 8, 5].map((n, i) => ({
+    id: String(i),
+    title: 'Java Developer',
+    companyName: 'Fabrikam',
+    description: text(n),
+    descriptionComplete: true,
+    applyUrl: `https://example.com/yrs-${i}`,
+  }));
   const out = await screenRequirements(jobs, (j) => j, {
     stopAfter: 2,
     accept: (_j, description) => (requiredYears(description).years ?? 0) <= 7,

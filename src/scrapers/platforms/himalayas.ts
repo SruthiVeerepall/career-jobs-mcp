@@ -28,7 +28,6 @@ interface HimalayasResponse {
 export class HimalayasScraper extends BaseScraper {
   private static readonly DEFAULT_TERMS = ['Java', 'Full Stack', 'Software Engineer'];
   private static readonly HOST = 'himalayas.app';
-  private static readonly MAX_PAGES = 5;
   private static readonly GAP_MS = 1000;
 
   async fetchJobs(filters: SearchFilters): Promise<JobListing[]> {
@@ -37,7 +36,7 @@ export class HimalayasScraper extends BaseScraper {
     const cutoff = filters.postedSince ? Date.now() - POSTED_SINCE_MS[filters.postedSince] : 0;
 
     for (const term of terms) {
-      for (let page = 1; page <= HimalayasScraper.MAX_PAGES; page++) {
+      for (let page = 1; ; page++) {
         const params = new URLSearchParams({ q: term, country: 'US', sort: 'recent', page: String(page) });
         const url = `https://${HimalayasScraper.HOST}/jobs/api/search?${params}`;
 
@@ -74,6 +73,7 @@ export class HimalayasScraper extends BaseScraper {
       locations: [this.normalizeLocation(j.locationRestrictions)],
       level: this.normalizeJobLevel(j.title),
       description: j.description ? stripHtml(j.description) : undefined,
+      descriptionComplete: Boolean(j.description),
       applyUrl: url,
       postedDate: j.pubDate ? new Date(j.pubDate * 1000).toISOString() : undefined,
       sourceUrl: j.guid,

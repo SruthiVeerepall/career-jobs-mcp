@@ -11,9 +11,6 @@ interface RadancyResponse {
 }
 
 const PAGE_SIZE = 100;
-const MAX_JOBS = 1000;
-/** Cap on detail fetches used to recover dates the list view omits. */
-const DETAIL_MAX = 80;
 const DETAIL_CONCURRENCY = 6;
 
 /**
@@ -60,7 +57,7 @@ export class RadancyScraper extends BaseScraper {
     const cutoff = windowMs ? Date.now() - windowMs : undefined;
 
     const all: JobListing[] = [];
-    for (let page = 1; all.length < MAX_JOBS; page++) {
+    for (let page = 1; ; page++) {
       const url = this.searchUrl(host, page, filters.jobTitle);
       const html = await this.rateLimitedFetch(hostFromUrl(url), async () => {
         const res = await axios.get<RadancyResponse>(url, { timeout, headers, validateStatus: () => true });
@@ -77,11 +74,6 @@ export class RadancyScraper extends BaseScraper {
         const last = batch[batch.length - 1]?.postedDate;
         if (last && new Date(last).getTime() < cutoff) break;
       }
-      // On a portal that renders no dates at all, only the first DETAIL_MAX jobs
-      // can be dated by the backfill, and everything past that is dropped by the
-      // window gate anyway. Paging further is pure cost — and because the sort is
-      // date-descending, the jobs we do keep are the newest ones.
-      if (!all.some((j) => j.postedDate) && all.length >= DETAIL_MAX) break;
       if (batch.length < PAGE_SIZE) break;
     }
 
@@ -172,7 +164,7 @@ export class RadancyScraper extends BaseScraper {
     timeout: number,
     headers: Record<string, string>,
   ): Promise<void> {
-    const undated = jobs.filter((j) => !j.postedDate).slice(0, DETAIL_MAX);
+    const undated = jobs.filter((j) => !j.postedDate);
     if (!undated.length) return;
     this.logProgress(`Radancy ${host}: backfilling dates for ${undated.length} postings`);
 

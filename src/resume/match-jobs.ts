@@ -117,7 +117,7 @@ export interface MatchStats {
   duplicates: number;
   /** Dropped because the description requires a security clearance or US citizenship. */
   droppedByRequirement: number;
-  /** Kept without a description to screen — the source had none and it could not be fetched. */
+  /** Excluded because no readable full description was available to screen. */
   requirementUnverified: number;
   /** Dropped because the description asks for more years than `maxYearsRequired`. */
   droppedByYears: number;
@@ -196,7 +196,7 @@ export function matchJobs(
         }
       }
 
-      const key = job.applyUrl || `${result.company}::${title}`;
+      const key = job.applyUrl || `${result.company}::${job.id}::${title}`;
       if (seen.has(key)) {
         stats.duplicates++;
         continue;
@@ -205,7 +205,7 @@ export function matchJobs(
 
       const viaBoard = JOB_BOARDS.has(result.company);
       const employer = viaBoard && job.companyName && job.companyName !== result.company ? job.companyName : result.company;
-      const opening = crossSourceKey(employer, title);
+      const opening = crossSourceKey(employer, title, job.locations);
       if (seenOpening.has(opening)) {
         stats.duplicates++;
         continue;

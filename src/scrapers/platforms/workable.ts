@@ -63,6 +63,7 @@ export class WorkableScraper extends BaseScraper {
         applyUrl: `https://apply.workable.com/${account}/j/${j.shortcode}`,
         postedDate: workableDate(j.published_on ?? j.created_at),
         description: j.description ? stripHtml(j.description) || undefined : undefined,
+        descriptionComplete: Boolean(j.description),
         sourceUrl: this.config.careerUrl,
         scrapedAt,
       }))

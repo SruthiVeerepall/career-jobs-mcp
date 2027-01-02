@@ -51,9 +51,8 @@ export class McKinseyScraper extends BaseScraper {
     this.logProgress(`Fetching McKinsey: ${term}`);
     const timeout = Number(process.env.SCRAPE_TIMEOUT_MS ?? 30000);
     const pageSize = 100;
-    const maxPages = 3;
     const jobs: JobListing[] = [];
-    for (let page = 0; page < maxPages; page++) {
+    for (let page = 0; ; page++) {
       // `start` is a 1-based PAGE number, not a row offset — a row offset 500s past page 1.
       const url = `${API}?pageSize=${pageSize}&start=${page + 1}&lang=en&q=${encodeURIComponent(term)}`;
       const res = await this.rateLimitedFetch(hostFromUrl(url), () =>

@@ -57,6 +57,7 @@ export class AshbyScraper extends BaseScraper {
       locations,
       level: this.normalizeJobLevel(job.title),
       description: job.descriptionHtml ? this.stripHtml(job.descriptionHtml) : undefined,
+      descriptionComplete: Boolean(job.descriptionHtml),
       applyUrl: job.applyUrl ?? job.jobUrl,
       postedDate: job.publishedAt,
       sourceUrl: job.jobUrl,

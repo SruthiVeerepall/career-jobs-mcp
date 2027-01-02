@@ -57,6 +57,7 @@ export class LeverScraper extends BaseScraper {
       locations,
       level: this.normalizeJobLevel(job.text),
       description: job.descriptionPlain,
+      descriptionComplete: Boolean(job.descriptionPlain || job.lists?.length),
       requirements: job.lists?.find((l) => /requirement|qualif/i.test(l.text))
         ? this.extractListItems(job.lists.find((l) => /requirement|qualif/i.test(l.text))!.content)
         : undefined,

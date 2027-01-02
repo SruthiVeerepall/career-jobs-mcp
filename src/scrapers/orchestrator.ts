@@ -131,6 +131,8 @@ export async function scrapeCompany(
 export interface ScrapeManyOptions {
   /** Max companies fetched concurrently. Defaults to SCRAPE_CONCURRENCY. */
   concurrency?: number;
+  /** Bypass valid scrape cache rows for every company in this batch. */
+  forceRefresh?: boolean;
   /** Called after each company finishes, for progress reporting. */
   onProgress?: (done: number, total: number) => void;
 }
@@ -150,7 +152,7 @@ export async function scrapeMany(
       const i = next++;
       if (i >= companies.length) return;
       try {
-        results[i] = await scrapeCompany(companies[i], filters);
+        results[i] = await scrapeCompany(companies[i], filters, { forceRefresh: options.forceRefresh });
       } catch (err) {
         // scrapeCompany already catches internally, but guard the pool regardless.
         results[i] = {

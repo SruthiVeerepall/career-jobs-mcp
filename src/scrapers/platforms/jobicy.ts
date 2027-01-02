@@ -52,6 +52,7 @@ export class JobicyScraper extends BaseScraper {
           locations: [this.normalizeLocation(j.jobGeo)],
           level: this.normalizeJobLevel(j.jobTitle),
           description: j.jobDescription ? stripHtml(j.jobDescription) : undefined,
+          descriptionComplete: Boolean(j.jobDescription),
           applyUrl: j.url,
           postedDate: j.pubDate,
           sourceUrl: j.url,

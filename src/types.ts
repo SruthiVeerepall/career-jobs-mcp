@@ -7,6 +7,8 @@ export interface JobListing {
   level?: JobLevel;
   salaryRange?: SalaryRange;
   description?: string;
+  /** The source supplied the full posting text, rather than a card summary or teaser. */
+  descriptionComplete?: boolean;
   requirements?: string[];
   benefits?: string[];
   applyUrl: string;

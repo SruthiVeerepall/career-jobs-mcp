@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultCompanySlugs, rankByResumeMatch } from '../dist/resume/search.js';
 import { renderSearchResult } from '../dist/resume/render.js';
+import { searchJobsForResumeSchema } from '../dist/tools/search-jobs-for-resume.js';
 
 const match = (overrides) => ({
   title: 'Software Engineer',
@@ -83,4 +84,8 @@ test('the Markdown Match column displays the full JD score', () => {
   const markdown = renderSearchResult(result);
   assert.match(markdown, /\| 42% \|/);
   assert.doesNotMatch(markdown, /\| 90% \|/);
+});
+
+test('the resume MCP tool exposes force refresh', () => {
+  assert.equal(searchJobsForResumeSchema.forceRefresh.parse(true), true);
 });
